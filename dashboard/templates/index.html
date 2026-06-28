@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STRUCT.ai Backtest Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2'><polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/></svg>">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:       #0d1117;
+  --surface:  #161b22;
+  --surface2: #1c2128;
+  --border:   #30363d;
+  --text:     #e6edf3;
+  --muted:    #8b949e;
+  --accent:   #58a6ff;
+  --green:    #3fb950;
+  --red:      #f85149;
+  --yellow:   #d29922;
+  --purple:   #bc8cff;
+  --orange:   #ffa657;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header ── */
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.header h1 { font-size: 16px; font-weight: 600; color: var(--text); }
+.header .tag {
+  font-size: 11px;
+  background: rgba(88,166,255,0.15);
+  color: var(--accent);
+  border: 1px solid rgba(88,166,255,0.3);
+  border-radius: 10px;
+  padding: 2px 8px;
+}
+.header .chart-link {
+  margin-left: auto;
+  background: rgba(88,166,255,0.1);
+  color: var(--accent);
+  border: 1px solid rgba(88,166,255,0.3);
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  display: flex; align-items: center; gap: 5px;
+  transition: background 0.15s;
+}
+.header .chart-link:hover { background: rgba(88,166,255,0.2); }
+.header .db-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.header .db-status.ok { color: var(--green); }
+
+/* ── Layout ── */
+.layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 260px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.sidebar h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.section { display: flex; flex-direction: column; gap: 6px; }
+
+/* Strategy checkboxes */
+.strat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.strat-grid label {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: border-color 0.15s;
+}
+.strat-grid label:hover { border-color: var(--accent); }
+.strat-grid label.sc { color: var(--accent); }
+.strat-grid label.sw { color: var(--purple); }
+input[type=checkbox] { accent-color: var(--accent); }
+
+.toggle-row {
+  display: flex; gap: 6px; margin-bottom: 4px;
+}
+.toggle-row button {
+  flex: 1; padding: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 4px;
+  cursor: pointer; font-size: 11px;
+}
+.toggle-row button:hover { color: var(--text); border-color: var(--accent); }
+
+/* Symbol selector */
+.radio-group { display: flex; flex-direction: column; gap: 4px; }
+.radio-group label {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer; font-size: 12px;
+}
+.radio-group label:hover { border-color: var(--accent); }
+input[type=radio] { accent-color: var(--accent); }
+
+/* Settings */
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 11px; color: var(--muted); }
+.field input[type=number], .field select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  width: 100%;
+}
+.field input:focus, .field select:focus {
+  outline: none; border-color: var(--accent);
+}
+.toggle-field {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 0;
+}
+.toggle-field span { font-size: 12px; color: var(--muted); }
+.toggle {
+  width: 36px; height: 20px;
+  background: var(--border);
+  border-radius: 10px;
+  border: none; cursor: pointer;
+  position: relative; transition: background 0.2s;
+}
+.toggle.on { background: var(--accent); }
+.toggle::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  background: white;
+  border-radius: 50%;
+  top: 3px; left: 3px;
+  transition: left 0.2s;
+}
+.toggle.on::after { left: 19px; }
+
+/* Run button */
+.run-btn {
+  background: var(--accent);
+  color: #0d1117;
+  border: none;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  transition: opacity 0.15s;
+}
+.run-btn:hover { opacity: 0.85; }
+.run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.run-btn.running {
+  background: var(--yellow);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.7 } }
+
+/* Collect buttons */
+.collect-row { display: flex; gap: 6px; }
+.collect-btn {
+  flex: 1;
+  padding: 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer; font-size: 12px;
+  transition: border-color 0.15s;
+}
+.collect-btn:hover { border-color: var(--green); color: var(--green); }
+.collect-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Main content ── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Tab bar */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.tab {
+  padding: 12px 18px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s;
+  position: relative;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab .live-dot {
+  display: none;
+  width: 6px; height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  position: absolute;
+  top: 10px; right: 6px;
+  animation: blink 1s infinite;
+}
+.tab .live-dot.show { display: block; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* Tab panels */
+.panel { display: none; flex: 1; overflow: auto; padding: 20px; }
+.panel.active { display: flex; flex-direction: column; gap: 16px; }
+
+/* ── Status panel ── */
+.info-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.info-card h4 { font-size: 12px; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.kv-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline; }
+.kv-grid .k { color: var(--muted); font-size: 12px; }
+.kv-grid .v { color: var(--text); font-size: 13px; font-weight: 500; }
+.kv-grid .v.ok { color: var(--green); }
+.kv-grid .v.warn { color: var(--yellow); }
+
+/* Recent results list */
+.result-list { display: flex; flex-direction: column; gap: 6px; }
+.result-item {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.result-item .name { font-size: 12px; color: var(--text); font-family: monospace; }
+.result-item .open-btn {
+  font-size: 11px; padding: 3px 10px;
+  background: transparent; border: 1px solid var(--border);
+  color: var(--accent); border-radius: 4px; cursor: pointer;
+}
+.result-item .open-btn:hover { background: rgba(88,166,255,0.1); }
+
+/* ── Progress panel ── */
+.progress-bar-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.progress-bar-label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.progress-bar-track {
+  height: 6px; background: var(--border); border-radius: 3px; overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%; background: var(--accent); border-radius: 3px;
+  width: 0%; transition: width 0.3s;
+}
+.progress-bar-fill.done { background: var(--green); }
+.progress-bar-fill.error { background: var(--red); }
+
+.log-wrap {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+}
+.log-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px; color: var(--muted);
+}
+.log-header button {
+  background: none; border: none; color: var(--muted); cursor: pointer; font-size: 11px;
+}
+.log-header button:hover { color: var(--text); }
+.log-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+  max-height: 520px;
+}
+.log-line { white-space: pre-wrap; word-break: break-all; }
+.log-line.ok    { color: var(--green); }
+.log-line.err   { color: var(--red); }
+.log-line.warn  { color: var(--yellow); }
+.log-line.head  { color: var(--accent); font-weight: 600; }
+
+.result-ready {
+  background: rgba(63,185,80,0.1);
+  border: 1px solid rgba(63,185,80,0.3);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: none;
+  align-items: center;
+  gap: 12px;
+}
+.result-ready.show { display: flex; }
+.result-ready .msg { flex: 1; color: var(--green); font-size: 13px; }
+.result-ready .open-results {
+  background: var(--green);
+  color: #0d1117;
+  border: none; border-radius: 6px;
+  padding: 8px 16px; font-size: 13px;
+  font-weight: 600; cursor: pointer;
+}
+.result-ready .open-results:hover { opacity: 0.85; }
+
+/* ── Equity Curve panel ── */
+.chart-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  flex-shrink: 0;
+}
+.stat-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.stat-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.stat-val.pos { color: var(--green); }
+.stat-val.neg { color: var(--red); }
+
+.chart-container {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  position: relative;
+}
+.chart-container canvas {
+  flex: 1;
+}
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+.chart-empty .icon { font-size: 32px; opacity: 0.4; }
+.chart-empty.hidden { display: none; }
+
+.chart-legend-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.legend-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--muted);
+}
+.legend-dot {
+  width: 10px; height: 3px; border-radius: 2px;
+}
+
+/* ── Research Dashboard ── */
+.research-header {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.research-header .rh-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.research-header .rh-meta {
+  font-size: 11px;
+  color: var(--muted);
+  flex: 1;
+}
+.research-header .rh-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(63,185,80,0.15);
+  color: var(--green);
+  border: 1px solid rgba(63,185,80,0.3);
+}
+.research-header .rh-badge.warn {
+  background: rgba(210,153,34,0.15);
+  color: var(--yellow);
+  border-color: rgba(210,153,34,0.3);
+}
+
+.research-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+.kpi-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kpi-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+.kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.kpi-val.pos { color: var(--green); }
+.kpi-val.neg { color: var(--red); }
+
+/* Research filters */
+.research-filters {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.rf-group { display: flex; flex-direction: column; gap: 4px; }
+.rf-group label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.rf-group select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  min-width: 120px;
+}
+.rf-group select:focus { outline: none; border-color: var(--accent); }
+.rf-group input[type=date] {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.rf-group input[type=date]:focus { outline: none; border-color: var(--accent); }
+.rf-apply-btn {
+  background: var(--accent);
+  color: #0d1117;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rf-apply-btn:hover { opacity: 0.85; }
+.rf-clear-btn {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rf-clear-btn:hover { color: var(--text); border-color: var(--text); }
+
+/* Research sub-tabs */
+.research-subtabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.subtab {
+  padding: 8px 14px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s;
+}
+.subtab:hover { color: var(--text); }
+.subtab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Research tables */
+.research-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.research-card-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.research-card-header .rc-meta { font-size: 11px; font-weight: 400; color: var(--muted); }
+.research-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.research-table th {
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.research-table th.num { text-align: right; }
+.research-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(48,54,61,0.5);
+  color: var(--text);
+  vertical-align: middle;
+}
+.research-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.research-table tr:last-child td { border-bottom: none; }
+.research-table tr:hover td { background: rgba(255,255,255,0.02); }
+.research-table .wr-bar-wrap {
+  display: flex; align-items: center; gap: 8px;
+}
+.research-table .wr-bar-track {
+  flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden;
+  max-width: 80px;
+}
+.research-table .wr-bar-fill {
+  height: 100%; border-radius: 3px;
+  background: var(--green);
+  transition: width 0.4s;
+}
+.research-table .wr-bar-fill.low { background: var(--red); }
+.research-table .wr-bar-fill.mid { background: var(--yellow); }
+
+/* Struct event bucket table */
+.bucket-row { background: rgba(255,255,255,0.015) !important; }
+.bucket-row td { color: var(--muted); font-size: 11px; }
+.bucket-row td:first-child { padding-left: 28px; }
+
+/* No-data placeholder */
+.no-data-msg {
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 2;
+}
+.no-data-msg .icon { font-size: 36px; display: block; margin-bottom: 8px; opacity: 0.4; }
+
+/* Run research button in panel */
+.run-research-btn {
+  background: var(--purple);
+  color: #0d1117;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.run-research-btn:hover { opacity: 0.85; }
+.run-research-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Research two-col layout */
+.research-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+/* Breakdown row color coding */
+.wr-pos  { color: var(--green); font-weight: 600; }
+.wr-neg  { color: var(--red);   font-weight: 600; }
+.wr-mid  { color: var(--yellow); }
+.wr-none { color: var(--muted); }
+
+/* ── Responsive ── */
+@media (max-width: 1200px) {
+  .research-kpi-row { grid-template-columns: repeat(4, 1fr); }
+  .research-two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .research-kpi-row { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 768px) {
+  .sidebar { width: 220px; }
+  .chart-stats-row { grid-template-columns: repeat(2, 1fr); }
+  .research-kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+  </svg>
+  <h1>STRUCT.ai Backtest Dashboard</h1>
+  <span class="tag">v3</span>
+  <a class="chart-link" href="/chart">📊 Chart Viewer</a>
+  <span class="db-status" id="dbStatus">Checking data…</span>
+</div>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+
+    <!-- Strategies -->
+    <div class="section">
+      <h3>Strategies</h3>
+      <div class="toggle-row">
+        <button onclick="selectAll()">All</button>
+        <button onclick="selectNone()">None</button>
+        <button onclick="selectScalp()">SC only</button>
+        <button onclick="selectSwing()">SW only</button>
+      </div>
+      <div class="strat-grid" id="stratGrid">
+        {% for s in strategies %}
+        {% if s == "CUSTOM1" %}
+        <label class="sw" title="Developer template — not a live strategy. Only enable if you have implemented your own logic in strategies/custom1.py." style="opacity:0.55;border-style:dashed">
+          <input type="checkbox" name="strategy" value="{{ s }}">
+          {{ s }} <span style="font-size:9px;color:var(--yellow);margin-left:2px">[Dev]</span>
+        </label>
+        {% else %}
+        <label class="{{ 'sc' if s.startswith('SC') else 'sw' }}">
+          <input type="checkbox" name="strategy" value="{{ s }}" checked>
+          {{ s }}
+        </label>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Symbol -->
+    <div class="section">
+      <h3>Symbol</h3>
+      <div class="radio-group" id="symbolGroup">
+        {% for sym in symbols %}
+        <label>
+          <input type="radio" name="symbol" value="{{ sym }}" {% if loop.first %}checked{% endif %}>
+          {{ sym }}
+        </label>
+        {% endfor %}
+        <label style="color: var(--orange)">
+          <input type="radio" name="symbol" value="__portfolio__">
+          Portfolio (all 5 pairs)
+        </label>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="section">
+      <h3>Settings</h3>
+      <div class="field">
+        <label>Lot size</label>
+        <input type="number" id="lotSize" value="" step="0.01" min="0.01" max="1.0" placeholder="auto">
+      </div>
+      <div class="field">
+        <label>Walk-forward split (IS%)</label>
+        <input type="number" id="wfSplit" value="70" min="50" max="90" step="5">
+      </div>
+      <div class="field">
+        <label>Monte Carlo iterations</label>
+        <input type="number" id="mcIter" value="1000" min="100" max="5000" step="100">
+      </div>
+      <div class="toggle-field">
+        <span>Walk-forward validation</span>
+        <button class="toggle on" id="toggleWF" onclick="toggleBtn(this)"></button>
+      </div>
+      <div class="toggle-field">
+        <span>Monte Carlo simulation</span>
+        <button class="toggle on" id="toggleMC" onclick="toggleBtn(this)"></button>
+      </div>
+    </div>
+
+    <!-- Run -->
+    <button class="run-btn" id="runBtn" onclick="runBacktest()">
+      ▶ Run Backtest
+    </button>
+
+    <!-- Data collection -->
+    <div class="section">
+      <h3>Data Collection</h3>
+      <div class="collect-row">
+        <button class="collect-btn" id="collectMT5Btn" onclick="collectData('mt5')">
+          📡 Collect MT5
+        </button>
+        <button class="collect-btn" id="collectYFBtn" onclick="collectData('yfinance')">
+          🌐 Yahoo Finance
+        </button>
+      </div>
+      <div class="collect-row">
+        <button class="collect-btn" id="refreshMT5Btn" onclick="collectData('mt5', true)">
+          🔄 Refresh MT5
+        </button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main">
+    <nav class="tabs">
+      <div class="tab active" onclick="showTab('status', this)">Status</div>
+      <div class="tab" onclick="showTab('progress', this)" id="tabProgress">Progress</div>
+      <div class="tab" onclick="showTab('chart', this)" id="tabChart">
+        📈 Equity Curve
+        <span class="live-dot" id="chartLiveDot"></span>
+      </div>
+      <div class="tab" onclick="showTab('research', this)" id="tabResearch">🔬 Research</div>
+      <div class="tab" onclick="showTab('compare', this)" id="tabCompare">⚖️ Compare</div>
+    </nav>
+
+    <!-- Status tab -->
+    <div class="panel active" id="panel-status">
+      <div class="info-card">
+        <h4>Data</h4>
+        <div class="kv-grid" id="dataInfo">
+          <span class="k">Database</span><span class="v warn" id="dbInfo">Checking…</span>
+          <span class="k">Size</span><span class="v" id="dbSize">—</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <h4>Recent Results</h4>
+        <div class="result-list" id="recentList">
+          <span style="color:var(--muted);font-size:12px">No results yet — run a backtest first.</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <h4>Quick Guide</h4>
+        <div style="color:var(--muted);font-size:12px;line-height:1.8">
+          1. Collect data first (sidebar → Data Collection)<br>
+          2. Select strategies and symbol/portfolio<br>
+          3. Click <strong style="color:var(--accent)">▶ Run Backtest</strong><br>
+          4. Watch live progress + 📈 Equity Curve fills in real-time<br>
+          5. When done, open Results Viewer for full report<br>
+          6. Run <strong style="color:var(--purple)">🔬 Research</strong> to see moment-tagged analysis<br><br>
+          <strong style="color:var(--text)">Tip:</strong> Use <em>Refresh MT5</em> to top-up daily 
+          without re-downloading everything.
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress tab -->
+    <div class="panel" id="panel-progress">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-label">
+          <span id="progressLabel">Idle</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="result-ready" id="resultReady">
+        <span class="msg">✓ Backtest complete — results ready</span>
+        <button class="open-results" id="openResultsBtn" onclick="openResults()">
+          Open Results Viewer →
+        </button>
+      </div>
+
+      <div class="log-wrap">
+        <div class="log-header">
+          <span>Output log</span>
+          <button onclick="clearLog()">Clear</button>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </div>
+    </div>
+
+    <!-- Equity Curve tab -->
+    <div class="panel" id="panel-chart">
+
+      <!-- Stats row -->
+      <div class="chart-stats-row">
+        <div class="stat-box">
+          <div class="stat-label">Cum P&amp;L</div>
+          <div class="stat-val" id="statPnl">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Peak</div>
+          <div class="stat-val pos" id="statPeak">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Max Drawdown</div>
+          <div class="stat-val" id="statDD">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Trades</div>
+          <div class="stat-val" id="statTrades">—</div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="chart-legend-row">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#58a6ff"></div>
+          Full Run
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#ffa657"></div>
+          In-Sample (IS)
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#3fb950"></div>
+          Out-of-Sample (OOS)
+        </div>
+      </div>
+
+      <!-- Chart canvas -->
+      <div class="chart-container" id="chartContainer">
+        <canvas id="equityCanvas"></canvas>
+        <div class="chart-empty" id="chartEmpty">
+          <div class="icon">📈</div>
+          <div>Equity curve will appear here during a backtest run</div>
+          <div style="font-size:11px">Click <strong>▶ Run Backtest</strong> in the sidebar to start</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── Research Dashboard tab ── -->
+    <div class="panel" id="panel-research">
+
+      <!-- Header / status bar -->
+      <div class="research-header" id="researchHeader">
+        <span class="rh-title">🔬 Research Dashboard</span>
+        <span class="rh-meta" id="researchMeta">Loading research data…</span>
+        <button class="run-research-btn" id="exportCsvBtn" onclick="exportResearchCsv()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);margin-right:6px" title="Export filtered trades as CSV">
+          ⬇ CSV
+        </button>
+        <button class="run-research-btn" id="showHistoryBtn" onclick="toggleResearchHistory()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);margin-right:6px" title="View historical research runs">
+          🕐 History
+        </button>
+        <button class="run-research-btn" id="runResearchBtn" onclick="runResearch()">
+          ▶ Run Research
+        </button>
+      </div>
+
+      <!-- Research history panel (hidden by default) -->
+      <div id="researchHistoryPanel" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <span style="font-size:12px;font-weight:600;color:var(--text)">🕐 Research History</span>
+          <button onclick="toggleResearchHistory()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px">✕</button>
+        </div>
+        <div id="researchHistoryList" style="font-size:12px;color:var(--muted)">Loading…</div>
+      </div>
+
+      <!-- Filters -->
+      <div class="research-filters" id="researchFilters">
+        <div class="rf-group">
+          <label>Pair</label>
+          <select id="rfPair" onchange="applyResearchFilters()">
+            <option value="">All pairs</option>
+          </select>
+        </div>
+        <div class="rf-group">
+          <label>Strategy</label>
+          <select id="rfStrategy" onchange="applyResearchFilters()">
+            <option value="">All strategies</option>
+          </select>
+        </div>
+        <div class="rf-group">
+          <label>Session</label>
+          <select id="rfSession" onchange="applyResearchFilters()">
+            <option value="">All sessions</option>
+            <option>LONDON</option>
+            <option>OVERLAP</option>
+            <option>NY</option>
+            <option>ASIAN</option>
+            <option>OFF</option>
+          </select>
+        </div>
+        <div class="rf-group">
+          <label>Market Phase</label>
+          <select id="rfPhase" onchange="applyResearchFilters()">
+            <option value="">All phases</option>
+            <option>TREND_UP</option>
+            <option>TREND_DOWN</option>
+            <option>DISTRIBUTION</option>
+            <option>ACCUMULATION</option>
+            <option>RANGING</option>
+          </select>
+        </div>
+        <div class="rf-group">
+          <label>Volatility</label>
+          <select id="rfVol" onchange="applyResearchFilters()">
+            <option value="">All</option>
+            <option>HIGH</option>
+            <option>NORMAL</option>
+            <option>LOW</option>
+          </select>
+        </div>
+        <div class="rf-group">
+          <label>Struct Event</label>
+          <select id="rfStruct" onchange="applyResearchFilters()">
+            <option value="">All events</option>
+            <option>POST_D1_CHOCH</option>
+            <option>POST_D1_BOS</option>
+            <option>POST_4H_CHOCH</option>
+            <option>POST_4H_BOS</option>
+            <option>NEUTRAL</option>
+          </select>
+        </div>
+        <button class="rf-clear-btn" onclick="clearResearchFilters()">Clear</button>
+      </div>
+
+      <!-- KPI row -->
+      <div class="research-kpi-row" id="researchKpis">
+        <div class="kpi-box"><div class="kpi-label">Total Events</div><div class="kpi-val" id="kpiEvents">—</div></div>
+        <div class="kpi-box"><div class="kpi-label">Closed Trades</div><div class="kpi-val" id="kpiClosed">—</div></div>
+        <div class="kpi-box"><div class="kpi-label">Wins</div><div class="kpi-val pos" id="kpiWins">—</div></div>
+        <div class="kpi-box"><div class="kpi-label">Losses</div><div class="kpi-val neg" id="kpiLosses">—</div></div>
+        <div class="kpi-box"><div class="kpi-label">Win Rate</div><div class="kpi-val" id="kpiWR">—</div></div>
+        <div class="kpi-box"><div class="kpi-label">Profit Factor</div><div class="kpi-val" id="kpiPF">—</div></div>
+        <div class="kpi-box"><div class="kpi-label">Expectancy</div><div class="kpi-val" id="kpiExp">—</div></div>
+      </div>
+
+      <!-- Two-col: Strategy Rankings + Breakdown sub-tabs -->
+      <div class="research-two-col">
+
+        <!-- Strategy Rankings -->
+        <div class="research-card">
+          <div class="research-card-header">
+            Strategy Rankings
+            <span class="rc-meta">sorted by win rate</span>
+          </div>
+          <div id="rankingsTableWrap">
+            <div class="no-data-msg"><span class="icon">📊</span>Load research data to see rankings.</div>
+          </div>
+        </div>
+
+        <!-- Breakdown section -->
+        <div class="research-card">
+          <div class="research-card-header">
+            Breakdowns
+            <span class="rc-meta" id="breakdownMeta"></span>
+          </div>
+          <div style="padding: 12px 16px 0;">
+            <div class="research-subtabs">
+              <div class="subtab active" onclick="showSubtab('session', this)">Session</div>
+              <div class="subtab" onclick="showSubtab('phase', this)">Phase</div>
+              <div class="subtab" onclick="showSubtab('volatility', this)">Volatility</div>
+              <div class="subtab" onclick="showSubtab('struct', this)">Structure</div>
+            </div>
+          </div>
+          <div id="breakdownContent">
+            <div class="no-data-msg"><span class="icon">📊</span>Load research data to see breakdowns.</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Research run log (hidden when idle) -->
+      <div class="log-wrap" id="researchLogWrap" style="display:none; min-height:200px;">
+        <div class="log-header">
+          <span>Research run output</span>
+          <button onclick="hideResearchLog()">✕ Close</button>
+        </div>
+        <div class="log-body" id="researchLogBody"></div>
+      </div>
+
+    </div><!-- /panel-research -->
+
+    <!-- ── Strategy Comparison tab ── -->
+    <div class="panel" id="panel-compare">
+      <div class="research-header">
+        <span class="rh-title">⚖️ Strategy Comparison</span>
+        <span class="rh-meta" id="compareMeta">Comparing strategies from the latest Research run</span>
+        <button class="run-research-btn" onclick="loadCompareData()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">↺ Refresh</button>
+      </div>
+      <div id="compareContent">
+        <div class="no-data-msg">
+          <span class="icon">⚖️</span>
+          Run a <strong>🔬 Research</strong> pass first, then come back here to compare strategies side-by-side.
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentJobId      = null;
+let currentResultHtml = null;
+let eventSource       = null;
+let isRunning         = false;
+let progressLines     = 0;
+
+// ── Equity chart state ────────────────────────────────────────────────────────
+let equityChart   = null;
+let _wfSplitDate  = null;   // Audit 11 — WF split vertical annotation
+
+// Audit 11 — Chart.js inline plugin that draws the IS/OOS split vertical line
+const wfSplitPlugin = {
+  id: 'wfSplitLine',
+  afterDraw(chart) {
+    if (!_wfSplitDate) return;
+    // Find pixel x-coordinate for the split date across all datasets
+    let splitX = null;
+    for (let di = 0; di < chart.data.datasets.length; di++) {
+      const pts = chart.data.datasets[di].data;
+      const meta = chart.getDatasetMeta(di);
+      for (let i = 0; i < pts.length; i++) {
+        if (pts[i] && pts[i].x === _wfSplitDate) {
+          splitX = meta.data[i]?.x;
+          if (splitX != null) break;
+        }
+      }
+      if (splitX != null) break;
+    }
+    if (splitX == null) return;
+    const { top, bottom } = chart.chartArea;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(188,140,255,0.75)';
+    ctx.lineWidth   = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(splitX, top); ctx.lineTo(splitX, bottom); ctx.stroke();
+    ctx.fillStyle  = 'rgba(188,140,255,0.9)';
+    ctx.font       = 'bold 9px system-ui';
+    ctx.textAlign  = 'left';
+    ctx.fillText('IS │ OOS', splitX + 4, top + 14);
+    ctx.restore();
+  }
+};
+// BUG FIX (B-CHART-TROUGH-INIT): replaced _chartTrough (anchored at 0) with
+// running-peak drawdown tracking.  The old approach computed
+//   maxDD = Math.min(0, _chartTrough − _chartPeak)
+// where _chartTrough was initialised to 0.  When equity only went up (e.g.
+// peak=$142, trough never updated from 0), the formula produced
+//   maxDD = Math.min(0, 0 − 142) = −142  ← phantom drawdown.
+// Fix: _segState tracks peak/maxDD per segment (FULL/IS/OOS) so that Walk-
+// Forward runs with both IS and OOS data don't cross-contaminate each other's
+// drawdown stats.  (B-CHART-EQUITY-LABELS)
+const _segState = {};   // { "FULL"|"IS"|"OOS": { peak, maxDD, lastPnl, lastTrades } }
+let _firstPoint = true;
+
+function _getOrInitSeg(seg) {
+  if (!_segState[seg]) {
+    _segState[seg] = { peak: -Infinity, maxDD: 0, lastPnl: null, lastTrades: null };
+  }
+  return _segState[seg];
+}
+
+const SEG_COLORS = {
+  FULL: '#58a6ff',
+  IS:   '#ffa657',
+  OOS:  '#3fb950',
+};
+
+// ── Research state ────────────────────────────────────────────────────────────
+let _researchData      = null;   // last successful API response
+let _activeSubtab      = 'session';
+let _researchJobId     = null;
+let _researchEventSrc  = null;
+
+// ── Startup ───────────────────────────────────────────────────────────────────
+window.addEventListener("load", () => {
+  loadStatus();
+  setInterval(loadStatus, 15000);
+  initChart();
+});
+
+async function loadStatus() {
+  try {
+    const r = await fetch("/api/status");
+    const d = await r.json();
+    const dbEl = document.getElementById("dbInfo");
+    const szEl = document.getElementById("dbSize");
+    const hdEl = document.getElementById("dbStatus");
+
+    if (d.has_data) {
+      dbEl.textContent = "Ready";
+      dbEl.className = "v ok";
+      szEl.textContent = `${d.db_size_mb} MB`;
+      hdEl.textContent = `DB: ${d.db_size_mb} MB`;
+      hdEl.className = "db-status ok";
+    } else {
+      dbEl.textContent = "No data — collect first";
+      dbEl.className = "v warn";
+      szEl.textContent = "—";
+      hdEl.textContent = "No market data";
+      hdEl.className = "db-status";
+    }
+
+    const list = document.getElementById("recentList");
+    if (d.recent && d.recent.length) {
+      list.innerHTML = d.recent.map(r => `
+        <div class="result-item">
+          <span class="name">${r.name}</span>
+          <button class="open-btn" onclick="openFile('${r.html.replace(/\\/g,'/')}')">Open</button>
+        </div>`).join("");
+    }
+  } catch(e) {/* ignore */}
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function showTab(id, el) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  el.classList.add("active");
+  document.getElementById("panel-" + id).classList.add("active");
+  if (id === "chart" && equityChart) {
+    equityChart.resize();
+    document.getElementById("chartLiveDot").classList.remove("show");
+  }
+  if (id === "research") {
+    loadResearchData();
+  }
+  if (id === "compare") {
+    loadCompareData();
+  }
+}
+
+function activateProgressTab() {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("tabProgress").classList.add("active");
+  document.getElementById("panel-progress").classList.add("active");
+}
+
+// ── Strategy controls ─────────────────────────────────────────────────────────
+function selectAll()   { document.querySelectorAll("#stratGrid input").forEach(cb => cb.checked = true);  }
+function selectNone()  { document.querySelectorAll("#stratGrid input").forEach(cb => cb.checked = false); }
+function selectScalp() { document.querySelectorAll("#stratGrid input").forEach(cb => { cb.checked = cb.value.startsWith("SC"); }); }
+function selectSwing() { document.querySelectorAll("#stratGrid input").forEach(cb => { cb.checked = cb.value.startsWith("SW"); }); }
+
+function toggleBtn(btn) {
+  btn.classList.toggle("on");
+}
+
+// ── Run backtest ──────────────────────────────────────────────────────────────
+async function runBacktest() {
+  if (isRunning) return;
+  const strategies = Array.from(document.querySelectorAll("#stratGrid input:checked")).map(cb => cb.value);
+
+  // Audit 6 — Data Validation
+  if (strategies.length === 0) {
+    alert("Please select at least one strategy before running a backtest.");
+    return;
+  }
+
+  const symEl      = document.querySelector("#symbolGroup input:checked");
+  const symbol     = symEl ? symEl.value : "USD/JPY";
+  const portfolio  = symbol === "__portfolio__";
+
+  const lotRaw = document.getElementById("lotSize").value;
+  const lot    = lotRaw ? parseFloat(lotRaw) : null;
+  if (lot !== null && (isNaN(lot) || lot < 0.01 || lot > 1.0)) {
+    alert("Lot size must be between 0.01 and 1.0 (or leave blank for auto).");
+    return;
+  }
+
+  const wfSplitPct = parseInt(document.getElementById("wfSplit").value);
+  if (isNaN(wfSplitPct) || wfSplitPct < 50 || wfSplitPct > 90) {
+    alert("Walk-forward split must be between 50% and 90%.");
+    return;
+  }
+  const mcIterVal = parseInt(document.getElementById("mcIter").value);
+  if (isNaN(mcIterVal) || mcIterVal < 100 || mcIterVal > 5000) {
+    alert("Monte Carlo iterations must be between 100 and 5000.");
+    return;
+  }
+
+  const wf         = document.getElementById("toggleWF").classList.contains("on");
+  const mc         = document.getElementById("toggleMC").classList.contains("on");
+  const mcIter     = mcIterVal;
+  const wfSplit    = wfSplitPct / 100;
+
+  const resp = await fetch("/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ strategies, symbol: portfolio ? undefined : symbol,
+                           portfolio, lot, walk_forward: wf, monte_carlo: mc,
+                           mc_iter: mcIter, wf_split: wfSplit }),
+  });
+  const { job_id, error } = await resp.json();
+  if (error) { alert(error); return; }
+
+  currentJobId = job_id;
+  isRunning    = true;
+  clearLog();
+  clearChart();
+  document.getElementById("resultReady").classList.remove("show");
+  document.getElementById("runBtn").disabled  = true;
+  document.getElementById("runBtn").classList.add("running");
+  document.getElementById("runBtn").textContent = "Running…";
+  document.getElementById("progressFill").className  = "progress-bar-fill";
+  document.getElementById("progressFill").style.width = "0%";
+  document.getElementById("progressLabel").textContent = "Starting…";
+  document.getElementById("progressPct").textContent   = "0%";   // BUG FIX (B-CLEARCHART-PROGRESSPCT)
+  activateProgressTab();
+  subscribeJob(job_id);
+}
+
+function subscribeJob(jobId) {
+  if (eventSource) eventSource.close();
+  eventSource = new EventSource(`/api/stream/${jobId}`);
+  eventSource.onmessage = ev => {
+    const msg = JSON.parse(ev.data);
+    handleJobMessage(msg);
+  };
+  eventSource.onerror = () => {
+    appendLog("[connection lost]", "err");
+    eventSource.close();
+  };
+}
+
+function handleJobMessage(msg) {
+  if (msg.type === "ping") return;
+
+  if (msg.type === "line") {
+    const line = msg.content;
+    appendLog(line);
+    const pct = parseProgressPct(line);
+    if (pct !== null) updateProgress(pct, line);
+  }
+  else if (msg.type === "chart") {
+    addChartPoint(msg.content);
+  }
+  else if (msg.type === "error") {
+    appendLog(msg.content, "err");
+    setRunning(false, true);
+  }
+  else if (msg.type === "finished") {
+    setRunning(false, msg.error);
+    if (msg.result_html) {
+      currentResultHtml = msg.result_html;
+      document.getElementById("resultReady").classList.add("show");
+    }
+    if (msg.error) {
+      document.getElementById("progressFill").classList.add("error");
+    } else {
+      document.getElementById("progressFill").classList.add("done");
+      document.getElementById("progressFill").style.width = "100%";
+    }
+    if (eventSource) { eventSource.close(); eventSource = null; }
+  }
+}
+
+function setRunning(val, isError = false) {
+  isRunning = val;
+  const btn = document.getElementById("runBtn");
+  btn.disabled = false;
+  btn.classList.remove("running");
+  btn.textContent = "▶ Run Backtest";
+}
+
+function parseProgressPct(line) {
+  const m = line.match(/\[(?:FULL|IS|OOS)\]\s+([\d.]+)%/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+function updateProgress(pct, label) {
+  document.getElementById("progressFill").style.width = pct + "%";
+  document.getElementById("progressPct").textContent  = pct.toFixed(1) + "%";
+  document.getElementById("progressLabel").textContent = label.slice(0, 80);
+}
+
+// ── Log helpers ───────────────────────────────────────────────────────────────
+function appendLog(line, cls = "") {
+  const body  = document.getElementById("logBody");
+  const el    = document.createElement("div");
+  el.className = "log-line" + (cls ? " " + cls : "");
+  const lower = line.toLowerCase();
+  if (!cls) {
+    if (lower.includes("error") || lower.includes("fail")) cls = "err";
+    else if (lower.includes("warn"))  cls = "warn";
+    else if (lower.match(/^[=#]{3}/)) cls = "head";
+    else if (lower.includes("✓") || lower.includes("done") || lower.includes("complete")) cls = "ok";
+    if (cls) el.className = "log-line " + cls;
+  }
+  el.textContent = line;
+  body.appendChild(el);
+  progressLines++;
+  body.scrollTop = body.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById("logBody").innerHTML = "";
+  progressLines = 0;
+}
+
+function openResults() {
+  if (!currentResultHtml) return;
+  fetch("/api/open_viewer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: currentResultHtml }),
+  });
+}
+
+function openFile(path) {
+  fetch("/api/open_viewer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+}
+
+// ── Data collection ───────────────────────────────────────────────────────────
+async function collectData(source, refresh = false) {
+  const btn = source === "mt5"
+    ? (refresh ? document.getElementById("refreshMT5Btn") : document.getElementById("collectMT5Btn"))
+    : document.getElementById("collectYFBtn");
+  btn.disabled = true;
+  btn.textContent = "…collecting";
+  try {
+    const resp = await fetch("/api/collect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source, refresh }),
+    });
+    const { job_id } = await resp.json();
+    currentJobId = job_id;
+    clearLog();
+    activateProgressTab();
+    subscribeJob(job_id);
+  } finally {
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.textContent = source === "mt5" ? (refresh ? "🔄 Refresh MT5" : "📡 Collect MT5") : "🌐 Yahoo Finance";
+    }, 3000);
+  }
+}
+
+// ── Equity chart ──────────────────────────────────────────────────────────────
+function initChart() {
+  const canvas = document.getElementById("equityCanvas");
+  if (!canvas) return;
+  if (equityChart) { equityChart.destroy(); equityChart = null; }
+  equityChart = new Chart(canvas, {
+    type: "line",
+    plugins: [wfSplitPlugin],
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: "Full Run",
+          data: [],
+          borderColor: SEG_COLORS.FULL,
+          backgroundColor: "rgba(88,166,255,0.07)",
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 2,
+        },
+        {
+          label: "In-Sample (IS)",
+          data: [],
+          borderColor: SEG_COLORS.IS,
+          backgroundColor: "rgba(255,166,87,0.07)",
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 2,
+        },
+        {
+          label: "Out-of-Sample (OOS)",
+          data: [],
+          borderColor: SEG_COLORS.OOS,
+          backgroundColor: "rgba(63,185,80,0.07)",
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 2,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: {
+          type: "category",
+          ticks: {
+            color: "#8b949e",
+            maxTicksLimit: 10,
+            maxRotation: 0,
+            font: { size: 10 },
+          },
+          grid: { color: "rgba(48,54,61,0.6)" },
+        },
+        y: {
+          ticks: {
+            color: "#8b949e",
+            font: { size: 10 },
+            callback: v => "$" + (v >= 0 ? "+" : "") + v.toFixed(2),
+          },
+          grid: { color: "rgba(48,54,61,0.6)" },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#1c2128",
+          borderColor: "#30363d",
+          borderWidth: 1,
+          titleColor: "#8b949e",
+          bodyColor: "#e6edf3",
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y;
+              return ` ${ctx.dataset.label}: $${v >= 0 ? "+" : ""}${v.toFixed(2)}`;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+function clearChart() {
+  // BUG FIX (B-CHART-EQUITY-LABELS): reset per-segment state
+  Object.keys(_segState).forEach(k => delete _segState[k]);
+  _firstPoint    = true;
+  _wfSplitDate   = null;   // Audit 11: reset IS/OOS split annotation
+  updateChartStats(null, null, null, null);
+  document.getElementById("chartEmpty").classList.remove("hidden");
+  document.getElementById("chartLiveDot").classList.remove("show");
+  if (equityChart) {
+    equityChart.data.datasets.forEach(ds => { ds.data = []; });
+    equityChart.update("none");
+  }
+}
+
+function addChartPoint(d) {
+  if (!equityChart) initChart();
+  if (!equityChart) return;
+
+  // BUG FIX (B-DATASET-INDEX): look up dataset by label instead of hardcoded
+  // numeric index so reordering datasets never silently plots data in the
+  // wrong series.
+  const SEG_LABEL_MAP = { FULL: "Full Run", IS: "In-Sample (IS)", OOS: "Out-of-Sample (OOS)" };
+  const targetLabel   = SEG_LABEL_MAP[d.segment] ?? "Full Run";
+  const ds = equityChart.data.datasets.find(s => s.label === targetLabel);
+  if (!ds) return;
+  ds.data.push({ x: d.date, y: d.pnl });
+
+  // Audit 11: capture the first OOS date to draw the IS/OOS split line
+  if (d.segment === "OOS" && !_wfSplitDate) {
+    _wfSplitDate = d.date;
+  }
+
+  equityChart.update("none");
+
+  if (_firstPoint) {
+    _firstPoint = false;
+    document.getElementById("chartEmpty").classList.add("hidden");
+    document.getElementById("chartLiveDot").classList.add("show");
+  }
+
+  // BUG FIX (B-CHART-EQUITY-LABELS): track peak/maxDD per segment so WF
+  // runs with IS + OOS data don't cross-contaminate each other's stats.
+  const state     = _getOrInitSeg(d.segment);
+  state.lastPnl    = d.pnl;
+  state.lastTrades = d.trades;
+  state.peak       = Math.max(state.peak, d.pnl);
+  const currentDD  = d.pnl - state.peak;   // ≤ 0 when below peak
+  state.maxDD      = Math.min(state.maxDD, currentDD);
+  updateChartStats(d.pnl, state.peak === -Infinity ? 0 : state.peak, state.maxDD, d.trades);
+}
+
+function updateChartStats(pnl, peak, dd, trades) {
+  const pnlEl  = document.getElementById("statPnl");
+  const peakEl = document.getElementById("statPeak");
+  const ddEl   = document.getElementById("statDD");
+  const trEl   = document.getElementById("statTrades");
+  if (pnl === null) {
+    pnlEl.textContent  = "—"; pnlEl.className  = "stat-val";
+    peakEl.textContent = "—"; peakEl.className = "stat-val pos";
+    ddEl.textContent   = "—"; ddEl.className   = "stat-val";
+    trEl.textContent   = "—";
+    return;
+  }
+  pnlEl.textContent  = `$${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}`;
+  pnlEl.className    = "stat-val" + (pnl > 0 ? " pos" : pnl < 0 ? " neg" : "");
+  peakEl.textContent = peak > 0 ? `$+${peak.toFixed(2)}` : "—";
+  peakEl.className   = "stat-val pos";
+  ddEl.textContent   = dd < 0 ? `$${dd.toFixed(2)}` : "—";
+  ddEl.className     = "stat-val" + (dd < 0 ? " neg" : "");
+  trEl.textContent   = trades != null ? trades : "—";
+}
+
+// ── Research Dashboard ────────────────────────────────────────────────────────
+
+function _researchQS() {
+  const pair    = document.getElementById("rfPair").value;
+  const strat   = document.getElementById("rfStrategy").value;
+  const session = document.getElementById("rfSession").value;
+  const phase   = document.getElementById("rfPhase").value;
+  const vol     = document.getElementById("rfVol").value;
+  const struct  = document.getElementById("rfStruct").value;
+  const params  = new URLSearchParams();
+  if (pair)    params.set("pair",         pair);
+  if (strat)   params.set("strategy",     strat);
+  if (session) params.set("session",      session);
+  if (phase)   params.set("phase",        phase);
+  if (vol)     params.set("volatility",   vol);
+  if (struct)  params.set("struct_event", struct);
+  return params.toString() ? "?" + params.toString() : "";
+}
+
+async function loadResearchData() {
+  // First check availability
+  try {
+    const sr = await fetch("/api/research/status");
+    const sd = await sr.json();
+    const metaEl  = document.getElementById("researchMeta");
+    const hdrEl   = document.getElementById("researchHeader");
+    if (!sd.available) {
+      metaEl.innerHTML = `<span style="color:var(--yellow)">${sd.message}</span>`;
+      _renderResearchEmpty();
+      return;
+    }
+    const ts = sd.run_timestamp ? sd.run_timestamp.replace("T", " ").slice(0, 19) + " UTC" : "";
+    metaEl.innerHTML = `Run: <strong>${ts}</strong> &nbsp;|&nbsp; ${sd.all_trades_count} trades &nbsp;|&nbsp; ${sd.symbols.length} pair(s) &nbsp;|&nbsp; ${sd.size_kb} KB`;
+    // Populate filter dropdowns with known values
+    _populateSelect("rfPair",     sd.symbols);
+    _populateSelect("rfStrategy", sd.strategies);
+  } catch(e) {
+    document.getElementById("researchMeta").textContent = "Error loading research status.";
+    _renderResearchEmpty();
+    return;
+  }
+
+  await _fetchAndRenderResearch();
+}
+
+async function _fetchAndRenderResearch() {
+  try {
+    const qs = _researchQS();
+    const r = await fetch("/api/research/data" + qs);
+    if (r.status === 404) { _renderResearchEmpty(); return; }
+    const d = await r.json();
+    if (d.error) { _renderResearchEmpty(d.error); return; }
+    _researchData = d;
+    _renderKpis(d.overview);
+    _renderRankings(d.rankings);
+    _renderBreakdown(_activeSubtab, d);
+    const f = d.meta.active_filters;
+    const activeCount = Object.keys(f).length;
+    // BUG FIX (B-RESEARCH-BREAKDOWNMETA-COUNT): use overview.total_closed (which
+    // excludes OPEN_AT_END) instead of meta.after_filter (which includes them).
+    // The breakdown table only shows closed trades, so the caption must match.
+    const closedCount = d.overview.total_closed;
+    if (activeCount) {
+      document.getElementById("breakdownMeta").textContent = `${activeCount} filter(s) active · ${closedCount} closed trades`;
+    } else {
+      document.getElementById("breakdownMeta").textContent = `${closedCount} closed trades`;
+    }
+  } catch(e) {
+    document.getElementById("researchMeta").textContent = "Error fetching research data.";
+    _renderResearchEmpty();
+  }
+}
+
+function applyResearchFilters() { _fetchAndRenderResearch(); }
+
+function clearResearchFilters() {
+  ["rfPair","rfStrategy","rfSession","rfPhase","rfVol","rfStruct"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  _fetchAndRenderResearch();
+}
+
+function _populateSelect(selectId, values) {
+  const sel = document.getElementById(selectId);
+  const cur = sel.value;
+  // Keep first "All …" option, replace rest
+  while (sel.options.length > 1) sel.remove(1);
+  (values || []).forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v; opt.textContent = v;
+    sel.appendChild(opt);
+  });
+  if (cur) sel.value = cur;
+}
+
+function _renderResearchEmpty(msg) {
+  const placeholder = msg
+    ? `<div class="no-data-msg"><span class="icon">⚠️</span>${msg}</div>`
+    : `<div class="no-data-msg"><span class="icon">🔬</span>No research data yet.<br>Click <strong>▶ Run Research</strong> to generate moment-tagged analysis.</div>`;
+  document.getElementById("rankingsTableWrap").innerHTML = placeholder;
+  document.getElementById("breakdownContent").innerHTML  = placeholder;
+  ["kpiEvents","kpiClosed","kpiWins","kpiLosses","kpiWR","kpiPF","kpiExp"].forEach(id => {
+    document.getElementById(id).textContent = "—";
+  });
+}
+
+function _wrClass(wr) {
+  if (wr === null || wr === undefined) return "wr-none";
+  if (wr >= 50) return "wr-pos";
+  if (wr >= 35) return "wr-mid";
+  return "wr-neg";
+}
+
+function _wrBarClass(wr) {
+  if (wr === null || wr === undefined) return "";
+  if (wr >= 50) return "";
+  if (wr >= 35) return "mid";
+  return "low";
+}
+
+function _fmtWR(wr) {
+  if (wr === null || wr === undefined) return `<span class="wr-none">—</span>`;
+  return `<span class="${_wrClass(wr)}">${wr.toFixed(1)}%</span>`;
+}
+
+function _fmtPF(pf) {
+  if (pf === null || pf === undefined) return `<span style="color:var(--green)">∞</span>`;
+  if (pf === 0) return `<span class="wr-neg">0.00</span>`;
+  const cls = pf >= 1 ? "wr-pos" : "wr-neg";
+  return `<span class="${cls}">${pf.toFixed(2)}</span>`;
+}
+
+function _fmtPnl(v) {
+  if (v === null || v === undefined) return "—";
+  const sign = v > 0 ? "+" : "";
+  const cls  = v > 0 ? "wr-pos" : v < 0 ? "wr-neg" : "";
+  return `<span class="${cls}">$${sign}${v.toFixed(2)}</span>`;
+}
+
+function _renderKpis(ov) {
+  if (!ov) return;
+  document.getElementById("kpiEvents").textContent = ov.total_events ?? "—";
+  document.getElementById("kpiClosed").textContent = ov.total_closed ?? "—";
+  document.getElementById("kpiWins").textContent   = ov.wins   ?? "—";
+  document.getElementById("kpiLosses").textContent = ov.losses ?? "—";
+  const wrEl  = document.getElementById("kpiWR");
+  const pfEl  = document.getElementById("kpiPF");
+  const expEl = document.getElementById("kpiExp");
+  if (ov.win_rate !== undefined) {
+    wrEl.textContent = ov.win_rate.toFixed(1) + "%";
+    wrEl.className   = "kpi-val " + _wrClass(ov.win_rate);
+  }
+  if (ov.profit_factor !== undefined) {
+    pfEl.textContent = ov.profit_factor === null ? "∞" : ov.profit_factor.toFixed(2);
+    pfEl.className   = "kpi-val " + (ov.profit_factor === null || ov.profit_factor >= 1 ? "pos" : "neg");
+  }
+  if (ov.expectancy !== undefined) {
+    expEl.textContent = (ov.expectancy >= 0 ? "+" : "") + "$" + ov.expectancy.toFixed(2);
+    expEl.className   = "kpi-val " + (ov.expectancy >= 0 ? "pos" : "neg");
+  }
+}
+
+function _renderRankings(rankings) {
+  if (!rankings || !rankings.length) {
+    document.getElementById("rankingsTableWrap").innerHTML =
+      `<div class="no-data-msg"><span class="icon">📊</span>No strategy data found with current filters.</div>`;
+    return;
+  }
+  let html = `<table class="research-table">
+    <thead><tr>
+      <th>Strategy</th>
+      <th class="num">Trades</th>
+      <th class="num">Wins</th>
+      <th>Win Rate</th>
+      <th class="num">Prof. Factor</th>
+      <th class="num">Expectancy</th>
+      <th class="num">Total P&L</th>
+    </tr></thead><tbody>`;
+  rankings.forEach(r => {
+    const barPct = Math.min(100, r.win_rate || 0);
+    const barCls = _wrBarClass(r.win_rate);
+    html += `<tr>
+      <td><strong>${r.strategy}</strong></td>
+      <td class="num">${r.total}</td>
+      <td class="num">${r.wins}</td>
+      <td>
+        <div class="wr-bar-wrap">
+          ${_fmtWR(r.win_rate)}
+          <div class="wr-bar-track"><div class="wr-bar-fill ${barCls}" style="width:${barPct}%"></div></div>
+        </div>
+      </td>
+      <td class="num">${_fmtPF(r.profit_factor)}</td>
+      <td class="num">${r.expectancy !== undefined ? (r.expectancy >= 0 ? "+" : "") + "$" + r.expectancy.toFixed(2) : "—"}</td>
+      <td class="num">${_fmtPnl(r.total_pnl)}</td>
+    </tr>`;
+  });
+  html += "</tbody></table>";
+  document.getElementById("rankingsTableWrap").innerHTML = html;
+}
+
+function showSubtab(name, el) {
+  document.querySelectorAll(".subtab").forEach(t => t.classList.remove("active"));
+  el.classList.add("active");
+  _activeSubtab = name;
+  if (_researchData) _renderBreakdown(name, _researchData);
+}
+
+function _renderBreakdown(name, data) {
+  const bd = data.breakdowns;
+  if (name === "session")     return _renderDimTable(bd.session,      "Session",          data.rankings.map(r => r.strategy));
+  if (name === "phase")       return _renderDimTable(bd.market_phase, "Market Phase",     data.rankings.map(r => r.strategy));
+  if (name === "volatility")  return _renderDimTable(bd.volatility,   "Volatility",       data.rankings.map(r => r.strategy));
+  if (name === "struct")      return _renderStructTable(bd.structure_event, data.rankings.map(r => r.strategy));
+}
+
+function _renderDimTable(rows, dimLabel, strategies) {
+  const wrap = document.getElementById("breakdownContent");
+  if (!rows || !rows.length) {
+    wrap.innerHTML = `<div class="no-data-msg"><span class="icon">📊</span>No tagged trades for this dimension.</div>`;
+    return;
+  }
+  const strats = strategies.filter(s => rows.some(r => r.strategies && r.strategies[s] && r.strategies[s].total > 0));
+  let html = `<table class="research-table"><thead><tr>
+    <th>${dimLabel}</th>
+    <th class="num">Trades</th>
+    <th>Win Rate</th>`;
+  strats.slice(0, 4).forEach(s => { html += `<th class="num">${s}</th>`; });
+  html += "</tr></thead><tbody>";
+  rows.forEach(row => {
+    if (!row.total) return;
+    const barPct = Math.min(100, row.win_rate || 0);
+    html += `<tr>
+      <td><strong>${row.label}</strong></td>
+      <td class="num">${row.total}</td>
+      <td>
+        <div class="wr-bar-wrap">
+          ${_fmtWR(row.win_rate)}
+          <div class="wr-bar-track"><div class="wr-bar-fill ${_wrBarClass(row.win_rate)}" style="width:${barPct}%"></div></div>
+        </div>
+      </td>`;
+    strats.slice(0, 4).forEach(s => {
+      const sd = (row.strategies || {})[s] || {};
+      html += `<td class="num">${sd.total ? _fmtWR(sd.win_rate) + `<br><span style="font-size:10px;color:var(--muted)">(${sd.total})</span>` : "<span class='wr-none'>—</span>"}</td>`;
+    });
+    html += "</tr>";
+  });
+  html += "</tbody></table>";
+  wrap.innerHTML = html;
+}
+
+function _renderStructTable(events, strategies) {
+  const wrap = document.getElementById("breakdownContent");
+  if (!events || !events.length) {
+    wrap.innerHTML = `<div class="no-data-msg"><span class="icon">📊</span>No structure event data with current filters.</div>`;
+    return;
+  }
+  const strats = strategies.filter(s => events.some(e => (e.buckets || []).some(b => b.strategies && b.strategies[s] && b.strategies[s].total > 0)));
+  let html = `<table class="research-table"><thead><tr>
+    <th>Event / Time Bucket</th>
+    <th class="num">Trades</th>
+    <th>Win Rate</th>`;
+  strats.slice(0, 4).forEach(s => { html += `<th class="num">${s}</th>`; });
+  html += "</tr></thead><tbody>";
+  events.forEach(ev => {
+    if (!ev.total) return;
+    html += `<tr>
+      <td><strong>${ev.event}</strong></td>
+      <td class="num">${ev.total}</td>
+      <td>${_fmtWR(ev.win_rate)}</td>`;
+    strats.slice(0, 4).forEach(s => { html += `<td class="num"></td>`; });
+    html += "</tr>";
+    (ev.buckets || []).forEach(b => {
+      html += `<tr class="bucket-row">
+        <td>${b.label}</td>
+        <td class="num">${b.total}</td>
+        <td>${_fmtWR(b.win_rate)}</td>`;
+      strats.slice(0, 4).forEach(s => {
+        const sd = (b.strategies || {})[s] || {};
+        html += `<td class="num">${sd.total ? _fmtWR(sd.win_rate) + `<br><span style="font-size:10px">(${sd.total})</span>` : "<span class='wr-none'>—</span>"}</td>`;
+      });
+      html += "</tr>";
+    });
+  });
+  html += "</tbody></table>";
+  wrap.innerHTML = html;
+}
+
+// ── Run Research ──────────────────────────────────────────────────────────────
+async function runResearch() {
+  const btn = document.getElementById("runResearchBtn");
+  btn.disabled  = true;
+  btn.textContent = "Running…";
+
+  const symEl = document.querySelector("#symbolGroup input:checked");
+  const sym   = symEl && symEl.value !== "__portfolio__" ? symEl.value : null;
+  const strats = Array.from(document.querySelectorAll("#stratGrid input:checked")).map(cb => cb.value);
+
+  try {
+    const resp = await fetch("/api/research/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ symbol: sym, strategies: strats, no_mc: true }),
+    });
+    const { job_id, error } = await resp.json();
+    if (error) { alert(error); return; }
+    _researchJobId = job_id;
+    document.getElementById("researchLogWrap").style.display = "flex";
+    document.getElementById("researchLogBody").innerHTML = "";
+    subscribeResearchJob(job_id, btn);
+  } catch(e) {
+    btn.disabled  = false;
+    btn.textContent = "▶ Run Research";
+  }
+}
+
+function subscribeResearchJob(jobId, btn) {
+  if (_researchEventSrc) _researchEventSrc.close();
+  _researchEventSrc = new EventSource(`/api/stream/${jobId}`);
+  _researchEventSrc.onmessage = ev => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "ping") return;
+    if (msg.type === "line") appendResearchLog(msg.content);
+    if (msg.type === "error") appendResearchLog(msg.content, "err");
+    if (msg.type === "finished") {
+      _researchEventSrc.close();
+      btn.disabled    = false;
+      btn.textContent = "▶ Run Research";
+      if (!msg.error) {
+        appendResearchLog("✓ Research complete — refreshing dashboard…", "ok");
+        setTimeout(() => loadResearchData(), 800);
+      }
+    }
+  };
+  _researchEventSrc.onerror = () => {
+    appendResearchLog("[connection lost]", "err");
+    _researchEventSrc.close();
+    btn.disabled    = false;
+    btn.textContent = "▶ Run Research";
+  };
+}
+
+function appendResearchLog(line, cls = "") {
+  const body = document.getElementById("researchLogBody");
+  const el   = document.createElement("div");
+  el.className = "log-line" + (cls ? " " + cls : "");
+  el.textContent = line;
+  body.appendChild(el);
+  body.scrollTop = body.scrollHeight;
+}
+
+function hideResearchLog() {
+  document.getElementById("researchLogWrap").style.display = "none";
+}
+
+// ── Audit 9 — CSV Export ──────────────────────────────────────────────────────
+function exportResearchCsv() {
+  const qs = _researchQS();
+  window.open("/api/export/trades_csv" + qs, "_blank");
+}
+
+// ── Audit 7 — Research History ────────────────────────────────────────────────
+async function toggleResearchHistory() {
+  const panel  = document.getElementById("researchHistoryPanel");
+  const hidden = panel.style.display === "none";
+  panel.style.display = hidden ? "block" : "none";
+  if (!hidden) return;
+  const listEl = document.getElementById("researchHistoryList");
+  listEl.innerHTML = "Loading…";
+  try {
+    const r = await fetch("/api/research/history");
+    const d = await r.json();
+    if (!d.files || !d.files.length) {
+      listEl.innerHTML = `<em style="color:var(--muted)">No versioned history files yet — they are saved automatically after each research run.</em>`;
+      return;
+    }
+    listEl.innerHTML = d.files.map(f => `
+      <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)">
+        <span style="flex:1;font-family:monospace;font-size:11px">${f.name}</span>
+        <span style="color:var(--muted);font-size:11px">${f.size_kb} KB</span>
+        <span style="color:var(--muted);font-size:11px">${f.mtime}</span>
+        <button onclick="loadHistoricalResearch('${f.name}')"
+          style="background:var(--accent);color:#000;border:none;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:11px;white-space:nowrap">
+          Load
+        </button>
+      </div>`).join("");
+  } catch(e) {
+    listEl.textContent = "Error loading history.";
+  }
+}
+
+async function loadHistoricalResearch(filename) {
+  const metaEl = document.getElementById("researchMeta");
+  metaEl.innerHTML = `<span style="color:var(--yellow)">Loading ${filename}…</span>`;
+  try {
+    const r = await fetch(`/api/research/data?history_file=${encodeURIComponent(filename)}`);
+    const d = await r.json();
+    if (d.error) { metaEl.textContent = d.error; return; }
+    _researchData = d;
+    const ts = d.meta?.run_timestamp ? d.meta.run_timestamp.replace("T"," ").slice(0,19)+" UTC" : "";
+    metaEl.innerHTML = `<span style="color:var(--orange)">[History: ${filename}]</span> &nbsp;|&nbsp; ${ts}`;
+    _renderKpis(d.overview);
+    _renderRankings(d.rankings);
+    _renderBreakdown(_activeSubtab, d);
+    toggleResearchHistory(); // close history panel
+  } catch(e) {
+    metaEl.textContent = "Error loading historical file.";
+  }
+}
+
+// ── Audit 10 — Strategy Comparison ───────────────────────────────────────────
+async function loadCompareData() {
+  const wrap = document.getElementById("compareContent");
+  wrap.innerHTML = `<div style="color:var(--muted);padding:40px;text-align:center">Loading comparison data…</div>`;
+  try {
+    const r = await fetch("/api/research/data");
+    if (r.status === 404) {
+      wrap.innerHTML = `<div class="no-data-msg"><span class="icon">⚖️</span>No research data yet.<br>Run <strong>🔬 Research</strong> first, then return here to compare strategies side-by-side.</div>`;
+      return;
+    }
+    const d = await r.json();
+    if (d.error || !d.rankings || !d.rankings.length) {
+      wrap.innerHTML = `<div class="no-data-msg"><span class="icon">⚖️</span>No strategy data available. Apply fewer filters or run Research again.</div>`;
+      return;
+    }
+    _renderCompare(d.rankings, d.meta);
+  } catch(e) {
+    wrap.innerHTML = `<div class="no-data-msg"><span class="icon">⚠️</span>Error loading comparison data.</div>`;
+  }
+}
+
+function _renderCompare(rankings, meta) {
+  const wrap = document.getElementById("compareContent");
+  const ts = meta?.run_timestamp ? meta.run_timestamp.replace("T"," ").slice(0,19) + " UTC" : "";
+  if (ts) document.getElementById("compareMeta").textContent = `Research run: ${ts}`;
+
+  const sorted      = [...rankings].sort((a,b) => (b.win_rate||0) - (a.win_rate||0));
+  const maxAbsPnl   = Math.max(1, ...sorted.map(r => Math.abs(r.total_pnl || 0)));
+
+  let html = `<div style="overflow-x:auto">
+  <table class="research-table" style="min-width:720px;margin-bottom:20px">
+    <thead><tr>
+      <th>Strategy</th>
+      <th class="num">Trades</th>
+      <th class="num" style="color:var(--green)">Wins</th>
+      <th class="num" style="color:var(--red)">Losses</th>
+      <th>Win Rate</th>
+      <th class="num">Prof. Factor</th>
+      <th class="num">Expectancy</th>
+      <th class="num">Total P&amp;L</th>
+      <th>P&amp;L (relative)</th>
+    </tr></thead><tbody>`;
+
+  sorted.forEach(r => {
+    const losses   = (r.total !== undefined && r.wins !== undefined) ? r.total - r.wins : "—";
+    const barPct   = Math.min(100, (Math.abs(r.total_pnl||0)/maxAbsPnl)*100);
+    const barColor = (r.total_pnl||0) >= 0 ? 'var(--green)' : 'var(--red)';
+    html += `<tr>
+      <td><strong>${r.strategy}</strong></td>
+      <td class="num">${r.total}</td>
+      <td class="num" style="color:var(--green)">${r.wins}</td>
+      <td class="num" style="color:var(--red)">${losses}</td>
+      <td>
+        <div class="wr-bar-wrap">
+          ${_fmtWR(r.win_rate)}
+          <div class="wr-bar-track"><div class="wr-bar-fill ${_wrBarClass(r.win_rate)}" style="width:${Math.min(100,r.win_rate||0)}%"></div></div>
+        </div>
+      </td>
+      <td class="num">${_fmtPF(r.profit_factor)}</td>
+      <td class="num">${r.expectancy !== undefined ? (r.expectancy>=0?'+':'')+'$'+r.expectancy.toFixed(2) : '—'}</td>
+      <td class="num">${_fmtPnl(r.total_pnl)}</td>
+      <td>
+        <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden">
+          <div style="height:100%;width:${barPct}%;background:${barColor};border-radius:4px;transition:width 0.4s"></div>
+        </div>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+
+  // Win rate bar chart
+  html += `<div style="padding:16px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:12px">Win Rate by Strategy</div>
+    <div style="display:flex;flex-direction:column;gap:8px">`;
+  sorted.forEach(r => {
+    const pct = Math.min(100, r.win_rate || 0);
+    const col = pct >= 50 ? '#3fb950' : pct >= 35 ? '#d29922' : '#f85149';
+    html += `<div style="display:flex;align-items:center;gap:10px">
+      <span style="width:55px;font-size:11px;font-weight:600;color:var(--text)">${r.strategy}</span>
+      <div style="flex:1;height:12px;background:var(--border);border-radius:6px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${col};border-radius:6px;transition:width 0.5s"></div>
+      </div>
+      <span style="width:38px;text-align:right;font-size:11px;color:${col};font-weight:600">${pct.toFixed(0)}%</span>
+    </div>`;
+  });
+  html += `</div></div>`;
+  wrap.innerHTML = html;
+}
+</script>
+</body>
+</html>

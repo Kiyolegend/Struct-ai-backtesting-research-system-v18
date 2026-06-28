@@ -1,0 +1,131 @@
+{
+  "run_timestamp": "2026-06-27T13:53:54.054051+00:00",
+  "strategies": [
+    "SC1",
+    "SC2",
+    "SC3",
+    "SC4",
+    "SC5",
+    "SC6",
+    "SW1",
+    "SW2",
+    "SW3",
+    "SW4",
+    "CUSTOM1"
+  ],
+  "symbols": {
+    "USD/JPY": {
+      "symbol": "USD/JPY",
+      "strategies": [
+        "SC1",
+        "SC2",
+        "SC3",
+        "SC4",
+        "SC5",
+        "SC6",
+        "SW1",
+        "SW2",
+        "SW3",
+        "SW4",
+        "CUSTOM1"
+      ],
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0.0,
+      "profit_factor": 0.0,
+      "by_strategy": {
+        "SC1": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SC2": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SC3": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SC4": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SC5": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SC6": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SW1": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SW2": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SW3": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "SW4": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        },
+        "CUSTOM1": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": 0,
+          "total_pnl": 0,
+          "avg_rr": 0
+        }
+      },
+      "trades": []
+    }
+  },
+  "all_trades_count": 0,
+  "tagged_trades_count": 0
+}

@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STRUCT.ai Chart Viewer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2'><polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/></svg>">
+<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root {
+  --bg:      #0d1117;
+  --surface: #161b22;
+  --surf2:   #1c2128;
+  --border:  #30363d;
+  --text:    #e6edf3;
+  --muted:   #8b949e;
+  --accent:  #58a6ff;
+  --green:   #3fb950;
+  --red:     #f85149;
+  --yellow:  #d29922;
+  --purple:  #bc8cff;
+  --orange:  #ffa657;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Toolbar ── */
+.toolbar {
+  height: 48px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  flex-shrink: 0;
+}
+.toolbar .brand {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--accent);
+  white-space: nowrap;
+  margin-right: 6px;
+}
+.toolbar select, .toolbar input[type="date"] {
+  background: var(--surf2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  height: 30px;
+  cursor: pointer;
+}
+.toolbar select:focus, .toolbar input[type="date"]:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.toolbar label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.toolbar .sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+.toolbar .spacer { flex: 1; }
+.back-btn {
+  background: var(--surf2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+  display: flex; align-items: center; gap: 5px;
+}
+.back-btn:hover { color: var(--text); border-color: var(--accent); }
+.reload-btn {
+  background: var(--accent);
+  color: #000;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reload-btn:hover { opacity: 0.85; }
+#loadingBar {
+  position: fixed; top: 48px; left: 0; right: 0; height: 2px;
+  background: var(--accent);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform 0.3s ease;
+  z-index: 100;
+}
+
+/* ── Main layout ── */
+.main-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Left panel ── */
+.left-panel {
+  width: 240px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.panel-section {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-section h4 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.trade-detail-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+}
+.td-key { color: var(--muted); font-size: 11px; }
+.td-val { font-size: 11px; font-weight: 500; text-align: right; }
+.td-val.buy  { color: var(--green); }
+.td-val.sell { color: var(--red); }
+.td-val.win  { color: var(--green); }
+.td-val.loss { color: var(--red); }
+.td-val.open { color: var(--yellow); }
+
+/* Reason pills */
+.reason-box {
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+/* Trade list */
+.trade-list-header {
+  padding: 10px 12px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.trade-list-header h4 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.trade-count-badge {
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1px 7px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.trade-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+.trade-list::-webkit-scrollbar { width: 4px; }
+.trade-list::-webkit-scrollbar-track { background: transparent; }
+.trade-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.trade-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  margin-bottom: 2px;
+  transition: background 0.1s;
+}
+.trade-item:hover { background: var(--surf2); }
+.trade-item.selected {
+  background: var(--surf2);
+  border-color: var(--accent);
+}
+.trade-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.trade-dot.win  { background: var(--green); }
+.trade-dot.loss { background: var(--red); }
+.trade-dot.open { background: var(--yellow); }
+.trade-item-info { flex: 1; min-width: 0; }
+.trade-item-top { display: flex; justify-content: space-between; }
+.trade-item-code { font-size: 11px; font-weight: 600; }
+.trade-item-pnl  { font-size: 11px; }
+.trade-item-pnl.pos { color: var(--green); }
+.trade-item-pnl.neg { color: var(--red); }
+.trade-item-sub  { font-size: 10px; color: var(--muted); }
+
+/* ── Center chart area ── */
+.chart-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+#chartContainer {
+  flex: 1;
+  position: relative;
+}
+#lwChart {
+  width: 100%;
+  height: 100%;
+}
+#overlayCanvas {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.chart-msg {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+.chart-msg .big { font-size: 32px; margin-bottom: 8px; }
+
+/* Crosshair info bar */
+.crosshair-bar {
+  height: 30px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  font-size: 11px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.crosshair-bar span { display: flex; align-items: center; gap: 4px; }
+.crosshair-bar .cv { color: var(--text); font-weight: 500; }
+
+/* ── Replay toolbar ── */
+.replay-bar {
+  height: 38px;
+  background: #0d1a2a;
+  border-top: 1px solid rgba(88,166,255,0.35);
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+.replay-bar.active { display: flex; }
+.replay-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  background: rgba(88,166,255,0.12);
+  border: 1px solid rgba(88,166,255,0.3);
+  border-radius: 4px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.rb-btn {
+  background: var(--surf2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 9px;
+  font-size: 12px;
+  cursor: pointer;
+  height: 26px;
+  display: flex; align-items: center; justify-content: center;
+}
+.rb-btn:hover { border-color: var(--accent); color: var(--accent); }
+.rb-btn:disabled { opacity: 0.4; cursor: default; }
+.rb-play {
+  background: var(--accent);
+  color: #000;
+  border: none;
+  font-weight: 700;
+  min-width: 68px;
+}
+.rb-play:hover { opacity: 0.85; color: #000; border-color: transparent; }
+.replay-counter {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 80px;
+  text-align: center;
+}
+.rb-speed {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.rb-speed-btn {
+  background: var(--surf2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  height: 24px;
+}
+.rb-speed-btn.on {
+  background: rgba(88,166,255,0.15);
+  color: var(--accent);
+  border-color: rgba(88,166,255,0.4);
+}
+.rb-exit {
+  background: rgba(248,81,73,0.1);
+  color: var(--red);
+  border: 1px solid rgba(248,81,73,0.3);
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  height: 26px;
+  white-space: nowrap;
+}
+.rb-exit:hover { background: rgba(248,81,73,0.2); }
+.rb-sep { width:1px; height:20px; background:var(--border); margin: 0 2px; }
+.rb-spacer { flex:1; }
+
+/* ── Right panel ── */
+.right-panel {
+  width: 170px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.right-panel h4 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.layer-item input[type="checkbox"] { cursor: pointer; accent-color: var(--accent); }
+.layer-item label { cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; flex: 1; }
+.layer-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.filter-row { margin-bottom: 6px; }
+.filter-row label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 3px; }
+.filter-row select, .filter-row input[type="number"] {
+  width: 100%;
+  background: var(--surf2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+.apply-btn {
+  width: 100%;
+  background: var(--accent);
+  color: #000;
+  border: none;
+  border-radius: 5px;
+  padding: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 4px;
+}
+.apply-btn:hover { opacity: 0.85; }
+
+/* ── No-data state ── */
+#noDataMsg { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ── Loading bar ── -->
+<div id="loadingBar"></div>
+
+<!-- ── Top toolbar ── -->
+<div class="toolbar">
+  <span class="brand">📊 STRUCT.ai Chart</span>
+  <div class="sep"></div>
+
+  <label>Pair</label>
+  <select id="selPair" onchange="loadAll()">
+    <option>USD/JPY</option>
+    <option>EUR/USD</option>
+    <option>GBP/USD</option>
+    <option>AUD/USD</option>
+    <option>USD/CHF</option>
+  </select>
+
+  <label>TF</label>
+  <select id="selTf" onchange="loadAll()">
+    <option>5M</option>
+    <option selected>15M</option>
+    <option>1H</option>
+    <option>4H</option>
+    <option>D1</option>
+  </select>
+
+  <label>Strategy</label>
+  <select id="selStrategy">
+    <option value="">All</option>
+    <option>SC1</option><option>SC2</option><option>SC3</option>
+    <option>SC4</option><option>SC5</option><option>SC6</option>
+    <option>SW1</option><option>SW2</option><option>SW3</option><option>SW4</option>
+  </select>
+
+  <label>From</label>
+  <input type="date" id="dateFrom">
+  <label>To</label>
+  <input type="date" id="dateTo">
+
+  <div class="spacer"></div>
+
+  <button class="reload-btn" onclick="loadAll()">↺ Load</button>
+  <a class="back-btn" href="/">← Dashboard</a>
+</div>
+
+<!-- ── Main layout ── -->
+<div class="main-layout">
+
+  <!-- Left panel -->
+  <div class="left-panel">
+
+    <!-- Trade details -->
+    <div class="panel-section" id="tradeDetailSection">
+      <h4>Trade Details</h4>
+      <div id="tradeDetailEmpty" style="color:var(--muted);font-size:11px;">
+        Select a trade from the list below
+      </div>
+      <div id="tradeDetailGrid" class="trade-detail-grid" style="display:none"></div>
+      <div id="tradeReason" class="reason-box" style="display:none"></div>
+    </div>
+
+    <!-- Trade list header -->
+    <div class="trade-list-header">
+      <h4>Trades</h4>
+      <span class="trade-count-badge" id="tradeBadge">0</span>
+    </div>
+
+    <!-- Trade list -->
+    <div class="trade-list" id="tradeList">
+      <div style="color:var(--muted);font-size:11px;padding:8px;">
+        Run a backtest first, then click Load.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Center chart -->
+  <div class="chart-area">
+    <div id="chartContainer">
+      <div id="lwChart"></div>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="chart-msg" id="noDataMsg">
+        <div class="big">📭</div>
+        No candle data found for <strong id="noDataPairLabel"></strong>.<br>
+        <small>Go to the Dashboard → Data Collection and run <em>Collect MT5</em> or <em>Yahoo Finance</em> first, then reload.</small>
+      </div>
+    </div>
+
+    <!-- Replay toolbar -->
+    <div class="replay-bar" id="replayBar">
+      <span class="replay-label">⏺ REPLAY</span>
+      <div class="rb-sep"></div>
+      <button class="rb-btn" id="rbReset"  title="Back to start" onclick="replayReset()">⏮</button>
+      <button class="rb-btn" id="rbPrev"   title="Previous candle (←)" onclick="replayPrev()">◀</button>
+      <button class="rb-btn rb-play" id="rbPlayPause" onclick="toggleReplayPlay()">▶ Play</button>
+      <button class="rb-btn" id="rbNext"   title="Next candle (→)" onclick="replayNext()">▶</button>
+      <div class="rb-sep"></div>
+      <span class="replay-counter" id="replayCounter">— / —</span>
+      <div class="rb-sep"></div>
+      <span class="rb-speed">Speed:</span>
+      <button class="rb-speed-btn on" id="rbS1" onclick="setReplaySpeed(1)">1×</button>
+      <button class="rb-speed-btn"    id="rbS2" onclick="setReplaySpeed(2)">2×</button>
+      <button class="rb-speed-btn"    id="rbS5" onclick="setReplaySpeed(5)">5×</button>
+      <div class="rb-spacer"></div>
+      <button class="rb-exit" onclick="stopReplay()">✕ Exit Replay</button>
+    </div>
+
+    <!-- Crosshair info bar -->
+    <div class="crosshair-bar" id="crosshairBar">
+      <span>O <span class="cv" id="chO">—</span></span>
+      <span>H <span class="cv" id="chH">—</span></span>
+      <span>L <span class="cv" id="chL">—</span></span>
+      <span>C <span class="cv" id="chC">—</span></span>
+      <span style="margin-left:auto;color:var(--accent)" id="chTime">—</span>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel">
+
+    <div>
+      <h4>Layers</h4>
+      <div class="layer-item">
+        <input type="checkbox" id="lBOS" checked onchange="redrawOverlay()">
+        <label for="lBOS"><span class="layer-dot" style="background:#58a6ff"></span>BOS</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lCHOCH" checked onchange="redrawOverlay()">
+        <label for="lCHOCH"><span class="layer-dot" style="background:#bc8cff"></span>CHoCH</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lZIGZAG" checked onchange="redrawOverlay()">
+        <label for="lZIGZAG"><span class="layer-dot" style="background:#d29922"></span>ZigZag</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lZONES" checked onchange="redrawOverlay()">
+        <label for="lZONES"><span class="layer-dot" style="background:#3fb950"></span>Zones</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lSESSIONS" checked onchange="redrawOverlay()">
+        <label for="lSESSIONS"><span class="layer-dot" style="background:#ffa657"></span>Sessions</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lTRADES" checked onchange="reloadMarkers()">
+        <label for="lTRADES"><span class="layer-dot" style="background:#e6edf3"></span>Trades</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lSLTP" checked onchange="redrawOverlay()">
+        <label for="lSLTP"><span class="layer-dot" style="background:#8b949e"></span>SL / TP</label>
+      </div>
+      <div class="layer-item">
+        <input type="checkbox" id="lSTRUCT" checked onchange="redrawOverlay()">
+        <label for="lSTRUCT"><span class="layer-dot" style="background:#30363d;border:1px solid #8b949e"></span>Structure</label>
+      </div>
+    </div>
+
+    <div>
+      <h4>Filters</h4>
+      <div class="filter-row">
+        <label>Result</label>
+        <select id="fResult">
+          <option value="">All</option>
+          <option value="TP">Wins (TP)</option>
+          <option value="SL">Losses (SL)</option>
+          <option value="OPEN_AT_END">Open</option>
+        </select>
+      </div>
+      <div class="filter-row">
+        <label>Min RR</label>
+        <input type="number" id="fMinRR" placeholder="e.g. 2.0" step="0.1" min="0">
+      </div>
+      <div class="filter-row">
+        <label>Min Confidence</label>
+        <input type="number" id="fMinConf" placeholder="e.g. 80" step="5" min="0" max="100">
+      </div>
+      <button class="apply-btn" onclick="applyFilters()">Apply Filters</button>
+    </div>
+
+    <div>
+      <h4>Replay</h4>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:12px">
+        <button class="apply-btn" style="background:var(--accent);color:#000;font-size:11px" onclick="startReplay()" id="startReplayBtn">⏺ Start Replay</button>
+        <div style="font-size:10px;color:var(--muted);line-height:1.4">Select a trade, then start replay to step through candles from before entry.</div>
+      </div>
+
+      <h4>Navigate</h4>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <button class="apply-btn" style="background:var(--surf2);color:var(--text);border:1px solid var(--border)" onclick="prevTrade()">◀ Prev Trade</button>
+        <button class="apply-btn" style="background:var(--surf2);color:var(--text);border:1px solid var(--border)" onclick="nextTrade()">Next Trade ▶</button>
+        <button class="apply-btn" style="background:var(--surf2);color:var(--text);border:1px solid var(--border);font-size:11px" onclick="jumpBestWin()">↑ Largest Win</button>
+        <button class="apply-btn" style="background:var(--surf2);color:var(--text);border:1px solid var(--border);font-size:11px" onclick="jumpWorstLoss()">↓ Largest Loss</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────────────────────────────────────
+let chart        = null;
+let candleSeries = null;
+let allCandles   = [];
+let overlays     = { bos: [], choch: [], zigzag: [], zones: [], structure: [] };
+let sessions     = [];
+let allTrades    = [];
+let selectedIdx  = -1;
+
+// ── Replay state ──────────────────────────────────────────────────────────────
+let replayMode      = false;   // whether replay is active
+let replayIdx       = 0;       // index into allCandles of the current visible bar
+let replayStart     = 0;       // index we started replay from (reset anchor)
+let replayTimer     = null;    // setInterval handle for auto-play
+let replaySpeed     = 1;       // 1x 2x 5x — divides base interval
+const REPLAY_BASE_MS = 600;    // ms between candles at 1× speed
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  initChart();
+  loadAll();
+  setReplaySpeed(1);   // BUG FIX (B-REPLAY-SPEED-INIT): set 1× button to highlighted state on load
+});
+
+function initChart() {
+  const container = document.getElementById("lwChart");
+  chart = LightweightCharts.createChart(container, {
+    layout: {
+      background: { color: "#0d1117" },
+      textColor:  "#8b949e",
+    },
+    grid: {
+      vertLines: { color: "#1c2128" },
+      horzLines: { color: "#1c2128" },
+    },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    rightPriceScale: { borderColor: "#30363d" },
+    leftPriceScale:  { visible: false },
+    timeScale: {
+      borderColor:      "#30363d",
+      timeVisible:       true,
+      secondsVisible:    false,
+      rightOffset:       10,
+      barSpacing:        6,
+    },
+    handleScroll:    true,
+    handleScale:     true,
+  });
+
+  candleSeries = chart.addCandlestickSeries({
+    upColor:        "#3fb950",
+    downColor:      "#f85149",
+    borderUpColor:  "#3fb950",
+    borderDownColor:"#f85149",
+    wickUpColor:    "#3fb950",
+    wickDownColor:  "#f85149",
+    priceLineVisible: false,
+  });
+
+  // Sync canvas size to chart
+  const obs = new ResizeObserver(() => syncCanvas());
+  obs.observe(container);
+
+  // Redraw overlay on any chart viewport change
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => redrawOverlay());
+  chart.subscribeCrosshairMove(handleCrosshair);
+
+  syncCanvas();
+}
+
+function syncCanvas() {
+  const wrap    = document.getElementById("chartContainer");
+  const cvs     = document.getElementById("overlayCanvas");
+  const lw      = document.getElementById("lwChart");
+  const rBar    = document.getElementById("replayBar");
+  const cBar    = document.getElementById("crosshairBar");
+  const w       = wrap.clientWidth;
+  // chartContainer height already excludes replayBar and crosshairBar (they are siblings)
+  const h       = wrap.clientHeight;
+  lw.style.width  = w + "px";
+  lw.style.height = h + "px";
+  cvs.width  = w;
+  cvs.height = h;
+  if (chart) chart.resize(w, h);
+  redrawOverlay();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Loading
+// ─────────────────────────────────────────────────────────────────────────────
+function pair()     { return document.getElementById("selPair").value; }
+function tf()       { return document.getElementById("selTf").value; }
+function strategy() { return document.getElementById("selStrategy").value; }
+function dateFrom() { return document.getElementById("dateFrom").value; }
+function dateTo()   { return document.getElementById("dateTo").value; }
+
+function setLoading(v) {
+  document.getElementById("loadingBar").style.transform = v ? "scaleX(0.7)" : "scaleX(0)";
+}
+
+async function loadAll() {
+  setLoading(true);
+  try {
+    await Promise.all([loadCandles(), loadOverlays(), loadSessions(), loadTrades()]);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function loadCandles() {
+  // Exit replay mode whenever fresh data is loaded — prevents stale slice state
+  if (replayMode) stopReplay();
+
+  const p = new URLSearchParams({ pair: pair(), tf: tf(), limit: 3000 });
+  if (dateFrom()) p.set("from_ts", Math.floor(new Date(dateFrom()).getTime() / 1000));
+  if (dateTo())   p.set("to_ts",   Math.floor(new Date(dateTo()).getTime()   / 1000));
+
+  const r = await fetch("/api/chart/candles?" + p);
+  const j = await r.json();
+
+  allCandles = j.candles || [];
+
+  const noData = document.getElementById("noDataMsg");
+  noData.style.display = allCandles.length === 0 ? "block" : "none";
+  const lbl = document.getElementById("noDataPairLabel");
+  if (lbl) lbl.textContent = pair() + " " + tf();
+
+  if (allCandles.length > 0) {
+    candleSeries.setData(allCandles);
+    chart.timeScale().fitContent();
+  } else {
+    candleSeries.setData([]);
+  }
+}
+
+async function loadOverlays() {
+  const p = new URLSearchParams({ pair: pair(), tf: tf() });
+  const r = await fetch("/api/chart/overlays?" + p);
+  const j = await r.json();
+  overlays.bos       = j.bos       || [];
+  overlays.choch     = j.choch     || [];
+  overlays.zigzag    = j.zigzag    || [];
+  overlays.zones     = j.zones     || [];
+  overlays.structure = j.structure || [];
+  redrawOverlay();
+}
+
+async function loadSessions() {
+  const p = new URLSearchParams({ pair: pair(), tf: tf() });
+  if (dateFrom()) p.set("from_ts", Math.floor(new Date(dateFrom()).getTime() / 1000));
+  if (dateTo())   p.set("to_ts",   Math.floor(new Date(dateTo()).getTime()   / 1000));
+  const r = await fetch("/api/chart/sessions?" + p);
+  const j = await r.json();
+  sessions = j.sessions || [];
+  redrawOverlay();
+}
+
+async function loadTrades() {
+  const p = new URLSearchParams({ pair: pair(), strategy: strategy() });
+  const res   = document.getElementById("fResult").value;
+  const minRR = document.getElementById("fMinRR").value;
+  const minC  = document.getElementById("fMinConf").value;
+  if (res)   p.set("result",   res);
+  if (minRR) p.set("min_rr",   minRR);
+  if (minC)  p.set("min_conf", minC);
+
+  const r = await fetch("/api/chart/trades?" + p);
+  const j = await r.json();
+  allTrades   = j.trades || [];
+  selectedIdx = -1;
+
+  renderTradeList();
+  reloadMarkers();
+  clearTradeDetail();
+}
+
+function applyFilters() { loadTrades(); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trade list
+// ─────────────────────────────────────────────────────────────────────────────
+function resultClass(r) {
+  if (r === "TP") return "win";
+  if (r === "SL") return "loss";
+  return "open";
+}
+
+function renderTradeList() {
+  const list = document.getElementById("tradeList");
+  document.getElementById("tradeBadge").textContent = allTrades.length;
+
+  if (allTrades.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:8px;">No trades match the current filters.</div>';
+    return;
+  }
+
+  const frags = allTrades.map((t, i) => {
+    const rc  = resultClass(t.result);
+    const sym = rc === "win" ? "✓" : rc === "loss" ? "✗" : "○";
+    const pnl = t.pnl != null ? (t.pnl >= 0 ? "+" : "") + t.pnl.toFixed(2) : "—";
+    const pnlCls = t.pnl > 0 ? "pos" : t.pnl < 0 ? "neg" : "";
+    const dt = t.entry_ts ? new Date(t.entry_ts * 1000).toISOString().slice(0, 10) : "";
+    return `<div class="trade-item" id="ti${i}" onclick="selectTrade(${i})">
+      <span class="trade-dot ${rc}"></span>
+      <div class="trade-item-info">
+        <div class="trade-item-top">
+          <span class="trade-item-code">${sym} ${t.strategy}</span>
+          <span class="trade-item-pnl ${pnlCls}">$${pnl}</span>
+        </div>
+        <div class="trade-item-sub">${t.type || ""} · ${dt}</div>
+      </div>
+    </div>`;
+  });
+
+  list.innerHTML = frags.join("");
+}
+
+function selectTrade(i) {
+  selectedIdx = i;
+
+  document.querySelectorAll(".trade-item").forEach(el => el.classList.remove("selected"));
+  const el = document.getElementById("ti" + i);
+  if (el) {
+    el.classList.add("selected");
+    el.scrollIntoView({ block: "nearest" });
+  }
+
+  showTradeDetail(allTrades[i]);
+  jumpToTrade(allTrades[i]);
+  redrawOverlay();
+}
+
+function prevTrade() {
+  if (allTrades.length === 0) return;
+  selectTrade(Math.max(0, selectedIdx - 1));
+}
+function nextTrade() {
+  if (allTrades.length === 0) return;
+  selectTrade(Math.min(allTrades.length - 1, selectedIdx + 1));
+}
+function jumpBestWin() {
+  if (allTrades.length === 0) return;
+  let best = 0;
+  allTrades.forEach((t, i) => { if ((t.pnl || 0) > (allTrades[best].pnl || 0)) best = i; });
+  selectTrade(best);
+}
+function jumpWorstLoss() {
+  if (allTrades.length === 0) return;
+  let worst = 0;
+  allTrades.forEach((t, i) => { if ((t.pnl || 0) < (allTrades[worst].pnl || 0)) worst = i; });
+  selectTrade(worst);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trade detail panel
+// ─────────────────────────────────────────────────────────────────────────────
+/** Return the correct decimal precision for a price given the active pair.
+ *  JPY pairs (USD/JPY, EUR/JPY, …) quote to 3 dp; all others use 5 dp. */
+function pairDecimals() {
+  const p = pair();
+  return (p && p.toUpperCase().endsWith("JPY")) ? 3 : 5;
+}
+function fmtPrice(v) { return v != null ? Number(v).toFixed(pairDecimals()) : "—"; }
+function fmt5(v)     { return fmtPrice(v); }   // backward-compat alias
+function fmtPnl(v)   { return v != null ? (v >= 0 ? "+" : "") + Number(v).toFixed(2) : "—"; }
+
+function showTradeDetail(t) {
+  document.getElementById("tradeDetailEmpty").style.display = "none";
+  const grid = document.getElementById("tradeDetailGrid");
+  grid.style.display = "grid";
+
+  const rc = resultClass(t.result);
+  const dt = t.entry_ts ? new Date(t.entry_ts * 1000).toISOString().slice(0, 16).replace("T", " ") : "—";
+  const dtx = t.exit_ts  ? new Date(t.exit_ts  * 1000).toISOString().slice(0, 16).replace("T", " ") : "—";
+  const pnlCls = (t.pnl || 0) >= 0 ? "win" : "loss";
+  const dirCls = (t.type || "").toUpperCase() === "BUY" ? "buy" : "sell";
+
+  grid.innerHTML = `
+    <span class="td-key">Strategy</span><span class="td-val">${t.strategy || "—"}</span>
+    <span class="td-key">Symbol</span>  <span class="td-val">${t.symbol || "—"}</span>
+    <span class="td-key">Direction</span><span class="td-val ${dirCls}">${t.type || "—"}</span>
+    <span class="td-key">Entry</span>   <span class="td-val">${fmt5(t.entry)}</span>
+    <span class="td-key">Stop Loss</span><span class="td-val loss">${fmt5(t.sl)}</span>
+    <span class="td-key">Take Profit</span><span class="td-val win">${fmt5(t.tp)}</span>
+    <span class="td-key">RR</span>      <span class="td-val">${t.rr != null ? Number(t.rr).toFixed(2) : "—"}</span>
+    <span class="td-key">Result</span>  <span class="td-val ${rc}">${t.result || "—"}</span>
+    <span class="td-key">PnL</span>     <span class="td-val ${pnlCls}">${fmtPnl(t.pnl)}</span>
+    <span class="td-key">Confidence</span><span class="td-val">${t.confidence != null ? Number(t.confidence).toFixed(0) + "%" : "—"}</span>
+    <span class="td-key">Entry time</span><span class="td-val" style="font-size:10px">${dt}</span>
+    <span class="td-key">Exit time</span><span class="td-val" style="font-size:10px">${dtx}</span>
+    <span class="td-key">Lot</span>     <span class="td-val">${t.lot != null ? t.lot : "—"}</span>
+  `;
+
+  const reasonBox = document.getElementById("tradeReason");
+  if (t.reason) {
+    reasonBox.style.display = "block";
+    reasonBox.innerHTML = "<strong style='color:var(--muted)'>Reason:</strong><br>" +
+      t.reason.replace(/,\s*/g, "<br>");
+  } else {
+    reasonBox.style.display = "none";
+  }
+}
+
+function clearTradeDetail() {
+  document.getElementById("tradeDetailEmpty").style.display = "block";
+  document.getElementById("tradeDetailGrid").style.display = "none";
+  document.getElementById("tradeReason").style.display = "none";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Chart navigation
+// ─────────────────────────────────────────────────────────────────────────────
+function jumpToTrade(t) {
+  if (!t || !t.entry_ts || !chart) return;
+  const center = t.entry_ts;
+  const barsBefore = 60;
+  const barsAfter  = 40;
+  chart.timeScale().setVisibleRange({
+    from: center - barsBefore * tfSeconds(),
+    to:   center + barsAfter  * tfSeconds(),
+  });
+}
+
+function tfSeconds() {
+  const m = { "5M": 300, "15M": 900, "1H": 3600, "4H": 14400, "D1": 86400 };
+  return m[tf()] || 900;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trade markers
+// ─────────────────────────────────────────────────────────────────────────────
+function reloadMarkers() {
+  if (!candleSeries) return;
+  // In replay mode, markers are managed by _replayFilteredMarkers()
+  if (replayMode) { _replayFilteredMarkers(); return; }
+
+  if (!document.getElementById("lTRADES").checked) {
+    candleSeries.setMarkers([]);
+    return;
+  }
+
+  const markers = [];
+  allTrades.forEach((t, i) => {
+    if (!t.entry_ts) return;
+    const isBuy = (t.type || "").toUpperCase() === "BUY";
+    const isWin = t.result === "TP";
+    const isSelected = (i === selectedIdx);
+    const color = isWin ? "#3fb950" : t.result === "SL" ? "#f85149" : "#d29922";
+
+    markers.push({
+      time:     t.entry_ts,
+      position: isBuy ? "belowBar" : "aboveBar",
+      color:    isSelected ? "#58a6ff" : (isBuy ? "#3fb950" : "#f85149"),
+      shape:    isBuy ? "arrowUp" : "arrowDown",
+      text:     `${t.strategy} ${isBuy ? "B" : "S"}`,
+      size:     isSelected ? 2 : 1,
+    });
+
+    if (t.exit_ts && t.exit_price != null) {
+      markers.push({
+        time:     t.exit_ts,
+        position: isBuy ? "aboveBar" : "belowBar",
+        color:    color,
+        shape:    "circle",
+        text:     isWin ? "✓" : "✗",
+        size:     1,
+      });
+    }
+  });
+
+  markers.sort((a, b) => a.time - b.time);
+  candleSeries.setMarkers(markers);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Canvas overlay — all drawing
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Maximum number of each overlay type to draw (performance + readability). */
+const MAX_BOS_DRAW    = 80;
+const MAX_CHOCH_DRAW  = 80;
+const MAX_ZZ_DRAW     = 200;
+const MAX_STRUCT_DRAW = 200;
+
+/** Return the currently visible unix-timestamp range from the chart timescale.
+ *  Returns null if the chart is not yet initialised. */
+function _visibleTimeRange() {
+  if (!chart) return null;
+  try {
+    const lr = chart.timeScale().getVisibleLogicalRange();
+    if (!lr) return null;
+    // Convert logical bar range to time range using the candle array
+    if (allCandles.length === 0) return null;
+    const lo  = Math.max(0,                     Math.floor(lr.from));
+    const hi  = Math.min(allCandles.length - 1, Math.ceil(lr.to));
+    return { from: allCandles[lo]?.time ?? 0, to: allCandles[hi]?.time ?? Infinity };
+  } catch (_) { return null; }
+}
+
+/** Return true if the given timestamp falls within the visible viewport range
+ *  (or within a padded margin to ensure labels near edges are still drawn). */
+function _inViewport(ts, vr, padMs = 0) {
+  if (!vr) return true;  // no range info → show everything
+  return ts >= (vr.from - padMs) && ts <= (vr.to + padMs);
+}
+
+function redrawOverlay() {
+  if (!chart || !candleSeries) return;
+  const cvs = document.getElementById("overlayCanvas");
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+  const W = cvs.width;
+  const H = cvs.height;
+
+  function px(ts)     { return chart.timeScale().timeToCoordinate(ts); }
+  function py(price)  { return candleSeries.priceToCoordinate(price); }
+  function clampX(x)  { return x === null ? null : Math.max(0, Math.min(W, x)); }
+  function clampY(y)  { return y === null ? null : Math.max(0, Math.min(H, y)); }
+
+  // Viewport range — used to skip off-screen overlay items (performance + readability)
+  const vr = _visibleTimeRange();
+
+  const showBOS     = document.getElementById("lBOS").checked;
+  const showCHOCH   = document.getElementById("lCHOCH").checked;
+  const showZIGZAG  = document.getElementById("lZIGZAG").checked;
+  const showZONES   = document.getElementById("lZONES").checked;
+  const showSESS    = document.getElementById("lSESSIONS").checked;
+  const showSLTP    = document.getElementById("lSLTP").checked;
+  const showSTRUCT  = document.getElementById("lSTRUCT").checked;
+
+  // ── Session boxes ──────────────────────────────────────────────────────────
+  if (showSESS) {
+    sessions.forEach(s => {
+      const x1 = clampX(px(s.from_time));
+      const x2 = clampX(px(s.to_time));
+      const y1 = py(s.high);
+      const y2 = py(s.low);
+      if (x1 === null || x2 === null || y1 === null || y2 === null) return;
+      if (x2 < 0 || x1 > W) return;
+      ctx.fillStyle = s.colour || "rgba(88,166,255,0.06)";
+      ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+    });
+  }
+
+  // ── Zones ─────────────────────────────────────────────────────────────────
+  if (showZONES) {
+    const curPrice = allCandles.length > 0
+      ? allCandles[allCandles.length - 1].close : 0;
+    overlays.zones.forEach(z => {
+      const y1 = py(z.top);
+      const y2 = py(z.bottom);
+      if (y1 === null || y2 === null) return;
+      const isSupply = z.center > curPrice;
+      const alpha    = Math.min(0.06 + z.strength * 0.02, 0.18);
+      ctx.fillStyle  = isSupply
+        ? `rgba(248,81,73,${alpha})`
+        : `rgba(63,185,80,${alpha})`;
+      ctx.fillRect(0, y1, W, y2 - y1);
+      // Border line at zone centre
+      const yc = py(z.center);
+      if (yc !== null) {
+        ctx.strokeStyle = isSupply ? "rgba(248,81,73,0.3)" : "rgba(63,185,80,0.3)";
+        ctx.lineWidth = 0.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, yc); ctx.lineTo(W, yc);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
+  }
+
+  // ── ZigZag ────────────────────────────────────────────────────────────────
+  if (showZIGZAG) {
+    ctx.strokeStyle = "#d29922";
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([]);
+    // Viewport filter + density cap
+    const zzVisible = overlays.zigzag
+      .filter(seg => _inViewport(seg.from_time, vr) || _inViewport(seg.to_time, vr))
+      .slice(-MAX_ZZ_DRAW);
+    zzVisible.forEach(seg => {
+      const x1 = px(seg.from_time); const y1 = py(seg.from_price);
+      const x2 = px(seg.to_time);   const y2 = py(seg.to_price);
+      if (x1===null||y1===null||x2===null||y2===null) return;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.stroke();
+    });
+  }
+
+  // ── Structure labels ───────────────────────────────────────────────────────
+  if (showSTRUCT) {
+    ctx.font      = "bold 9px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    // Viewport filter + density cap
+    const structVisible = overlays.structure
+      .filter(s => _inViewport(s.time, vr))
+      .slice(-MAX_STRUCT_DRAW);
+    structVisible.forEach(s => {
+      const x = px(s.time); const y = py(s.price);
+      if (x===null||y===null) return;
+      const col = (s.label==="HH"||s.label==="HL") ? "#3fb950" :
+                  (s.label==="LH"||s.label==="LL") ? "#f85149" : "#8b949e";
+      ctx.fillStyle = col;
+      const offset = s.kind === "high" ? -8 : 8;
+      ctx.fillText(s.label, x, y + offset);
+    });
+  }
+
+  // ── BOS lines ─────────────────────────────────────────────────────────────
+  if (showBOS) {
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 3]);
+    // Viewport filter: only draw BOS lines whose anchor point is visible.
+    // Density cap: keep the most recent MAX_BOS_DRAW to avoid clutter.
+    const bosVisible = overlays.bos
+      .filter(b => _inViewport(b.time, vr))
+      .slice(-MAX_BOS_DRAW);
+    bosVisible.forEach(b => {
+      const x = px(b.time); const y = py(b.price);
+      if (x===null||y===null) return;
+      const col = b.direction === "bullish" ? "#58a6ff" : "#bc8cff";
+      ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(W, y); ctx.stroke();
+      // Label
+      ctx.setLineDash([]);
+      ctx.font      = "bold 9px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = col;
+      ctx.fillText(b.label || "BOS", x + 4, y - 3);
+      ctx.setLineDash([5, 3]);
+    });
+    ctx.setLineDash([]);
+  }
+
+  // ── CHoCH lines ───────────────────────────────────────────────────────────
+  if (showCHOCH) {
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    // Viewport filter + density cap (most recent events, not all historical ones)
+    const chochVisible = overlays.choch
+      .filter(c => _inViewport(c.time, vr))
+      .slice(-MAX_CHOCH_DRAW);
+    chochVisible.forEach(c => {
+      const x = px(c.time); const y = py(c.price);
+      if (x===null||y===null) return;
+      const col = c.direction === "bullish" ? "#3fb950" : "#f85149";
+      ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(W, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font      = "bold 9px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = col;
+      ctx.fillText("CHoCH", x + 4, y + 10);
+      ctx.setLineDash([3, 3]);
+    });
+    ctx.setLineDash([]);
+  }
+
+  // ── Selected trade SL / TP / path lines ───────────────────────────────────
+  if (showSLTP && selectedIdx >= 0 && selectedIdx < allTrades.length) {
+    const t = allTrades[selectedIdx];
+    if (t.entry_ts && t.entry != null) {
+      const xe  = px(t.entry_ts);
+      const xe2 = t.exit_ts ? px(t.exit_ts) : W;
+      const ye  = py(t.entry);
+      const ysl = t.sl  != null ? py(t.sl)  : null;
+      const ytp = t.tp  != null ? py(t.tp)  : null;
+      const yx  = t.exit_price != null ? py(t.exit_price) : null;
+
+      if (xe !== null && ye !== null) {
+        // Entry horizontal
+        ctx.strokeStyle = "#58a6ff";
+        ctx.lineWidth   = 1.5;
+        ctx.setLineDash([6, 3]);
+        ctx.beginPath(); ctx.moveTo(xe, ye); ctx.lineTo(xe2 || W, ye); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // SL line
+        if (ysl !== null) {
+          ctx.strokeStyle = "#f85149";
+          ctx.lineWidth   = 1;
+          ctx.setLineDash([4, 2]);
+          ctx.beginPath(); ctx.moveTo(xe, ysl); ctx.lineTo(xe2 || W, ysl); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#f85149";
+          ctx.font = "10px 'Segoe UI', system-ui, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText("SL " + fmtPrice(t.sl), W - 4, ysl - 3);
+        }
+
+        // TP line
+        if (ytp !== null) {
+          ctx.strokeStyle = "#3fb950";
+          ctx.lineWidth   = 1;
+          ctx.setLineDash([4, 2]);
+          ctx.beginPath(); ctx.moveTo(xe, ytp); ctx.lineTo(xe2 || W, ytp); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#3fb950";
+          ctx.font = "10px 'Segoe UI', system-ui, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText("TP " + fmtPrice(t.tp), W - 4, ytp - 3);
+        }
+
+        // Trade path: entry → exit
+        if (t.exit_ts && xe2 !== null && yx !== null) {
+          ctx.strokeStyle = t.result === "TP" ? "rgba(63,185,80,0.5)"
+                          : t.result === "SL" ? "rgba(248,81,73,0.5)"
+                          : "rgba(210,153,34,0.5)";
+          ctx.lineWidth   = 2;
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(xe, ye); ctx.lineTo(xe2, yx);
+          ctx.stroke();
+          // Exit dot
+          ctx.beginPath();
+          ctx.arc(xe2, yx, 4, 0, Math.PI * 2);
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fill();
+        }
+
+        // Entry dot
+        ctx.beginPath();
+        ctx.arc(xe, ye, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#58a6ff";
+        ctx.fill();
+      }
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Crosshair
+// ─────────────────────────────────────────────────────────────────────────────
+function handleCrosshair(param) {
+  if (!param.time || !param.seriesData) {
+    document.getElementById("chO").textContent = "—";
+    document.getElementById("chH").textContent = "—";
+    document.getElementById("chL").textContent = "—";
+    document.getElementById("chC").textContent = "—";
+    document.getElementById("chTime").textContent = "—";
+    return;
+  }
+  const d = param.seriesData.get(candleSeries);
+  if (!d) return;
+  const dp = pairDecimals();
+  document.getElementById("chO").textContent = Number(d.open).toFixed(dp);
+  document.getElementById("chH").textContent = Number(d.high).toFixed(dp);
+  document.getElementById("chL").textContent = Number(d.low).toFixed(dp);
+  document.getElementById("chC").textContent = Number(d.close).toFixed(dp);
+  const dt = new Date(param.time * 1000).toISOString().slice(0, 16).replace("T", " ");
+  document.getElementById("chTime").textContent = dt + " UTC";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Replay engine
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Find the candle index in allCandles closest to a given unix timestamp. */
+function findCandleIdx(ts) {
+  if (!ts || allCandles.length === 0) return 0;
+  // Binary search for ts
+  let lo = 0, hi = allCandles.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (allCandles[mid].time < ts) lo = mid + 1;
+    else hi = mid;
+  }
+  return Math.max(0, lo);
+}
+
+/**
+ * Begin replay for the currently selected trade.
+ * Starts BARS_BEFORE candles before the entry so the user can see the build-up.
+ */
+function startReplay() {
+  if (allCandles.length === 0) {
+    alert("Load candle data first (click ↺ Load).");
+    return;
+  }
+  const BARS_BEFORE = 80;
+  let startBarIdx = 0;
+
+  if (selectedIdx >= 0 && selectedIdx < allTrades.length) {
+    const t = allTrades[selectedIdx];
+    if (t.entry_ts) {
+      const entryBar = findCandleIdx(t.entry_ts);
+      startBarIdx = Math.max(0, entryBar - BARS_BEFORE);
+    }
+  } else {
+    // No trade selected — start from the very beginning
+    startBarIdx = 0;
+  }
+
+  replayMode  = true;
+  replayStart = startBarIdx;
+  replayIdx   = startBarIdx;
+
+  _pauseReplayTimer();
+  _applyReplaySlice();
+  _showReplayBar(true);
+  _updateReplayUI();
+  syncCanvas();
+}
+
+/** Exit replay mode — restore full candles and clean up. */
+function stopReplay() {
+  _pauseReplayTimer();
+  replayMode = false;
+  replayIdx  = 0;
+  replayStart = 0;
+
+  // Restore all candles
+  if (allCandles.length > 0) {
+    candleSeries.setData(allCandles);
+    chart.timeScale().fitContent();
+  }
+  reloadMarkers();
+  redrawOverlay();
+  _showReplayBar(false);
+}
+
+/** Step one candle forward. */
+function replayNext() {
+  if (!replayMode) return;
+  if (replayIdx < allCandles.length - 1) {
+    replayIdx++;
+    _applyReplaySlice();
+    _updateReplayUI();
+    redrawOverlay();
+  } else {
+    // Reached the end — auto-pause
+    _pauseReplayTimer();
+    _updatePlayPauseBtn(false);
+  }
+}
+
+/** Step one candle backward (no future candles revealed). */
+function replayPrev() {
+  if (!replayMode) return;
+  if (replayIdx > replayStart) {
+    replayIdx--;
+    _applyReplaySlice();
+    _updateReplayUI();
+    redrawOverlay();
+  }
+}
+
+/** Jump back to the replay start position. */
+function replayReset() {
+  if (!replayMode) return;
+  _pauseReplayTimer();
+  replayIdx = replayStart;
+  _applyReplaySlice();
+  _updateReplayUI();
+  _updatePlayPauseBtn(false);
+  redrawOverlay();
+}
+
+/** Toggle play / pause. */
+function toggleReplayPlay() {
+  if (!replayMode) return;
+  if (replayTimer) {
+    _pauseReplayTimer();
+    _updatePlayPauseBtn(false);
+  } else {
+    _startReplayTimer();
+    _updatePlayPauseBtn(true);
+  }
+}
+
+/** Change replay speed. 1 = 600ms, 2 = 300ms, 5 = 120ms per candle. */
+function setReplaySpeed(s) {
+  replaySpeed = s;
+  // Restart timer at new speed if playing
+  const wasPlaying = !!replayTimer;
+  _pauseReplayTimer();
+  if (wasPlaying) _startReplayTimer();
+  // Update speed button highlight
+  [1, 2, 5].forEach(v => {
+    const el = document.getElementById("rbS" + v);
+    if (el) el.classList.toggle("on", v === s);
+  });
+}
+
+// ── Private replay helpers ─────────────────────────────────────────────────
+
+function _applyReplaySlice() {
+  // Only show candles up to replayIdx — strict, no peeking ahead
+  const slice = allCandles.slice(0, replayIdx + 1);
+  candleSeries.setData(slice);
+
+  // Keep the current bar in view by scrolling right if needed
+  if (slice.length > 0) {
+    const lastVisible = slice[slice.length - 1].time;
+    try {
+      const coord = chart.timeScale().timeToCoordinate(lastVisible);
+      if (coord !== null && coord > 0) {
+        // Already visible — no forced scroll needed
+      } else {
+        chart.timeScale().scrollToPosition(0, false);
+      }
+    } catch (_) {}
+  }
+
+  // Filter markers: only show entry/exit markers for trades that have fired
+  _replayFilteredMarkers();
+}
+
+/**
+ * Render markers only for trades whose entry bar <= current replay candle.
+ * Exit markers only appear if exit_ts <= current replay candle time.
+ */
+function _replayFilteredMarkers() {
+  if (!candleSeries) return;
+  if (!document.getElementById("lTRADES").checked) {
+    candleSeries.setMarkers([]);
+    return;
+  }
+
+  const currentTime = allCandles[replayIdx]?.time ?? 0;
+  const markers = [];
+
+  allTrades.forEach((t, i) => {
+    if (!t.entry_ts || t.entry_ts > currentTime) return;  // not yet reached
+    const isBuy      = (t.type || "").toUpperCase() === "BUY";
+    const isSelected = (i === selectedIdx);
+
+    markers.push({
+      time:     t.entry_ts,
+      position: isBuy ? "belowBar" : "aboveBar",
+      color:    isSelected ? "#58a6ff" : (isBuy ? "#3fb950" : "#f85149"),
+      shape:    isBuy ? "arrowUp" : "arrowDown",
+      text:     `${t.strategy} ${isBuy ? "B" : "S"}`,
+      size:     isSelected ? 2 : 1,
+    });
+
+    // Exit marker — only if exit has occurred in replay time
+    if (t.exit_ts && t.exit_ts <= currentTime && t.exit_price != null) {
+      const isWin = t.result === "TP";
+      const color = isWin ? "#3fb950" : t.result === "SL" ? "#f85149" : "#d29922";
+      markers.push({
+        time:     t.exit_ts,
+        position: isBuy ? "aboveBar" : "belowBar",
+        color:    color,
+        shape:    "circle",
+        text:     isWin ? "✓" : "✗",
+        size:     1,
+      });
+    }
+  });
+
+  markers.sort((a, b) => a.time - b.time);
+  candleSeries.setMarkers(markers);
+}
+
+function _startReplayTimer() {
+  const ms = Math.round(REPLAY_BASE_MS / replaySpeed);
+  replayTimer = setInterval(() => {
+    if (replayIdx >= allCandles.length - 1) {
+      _pauseReplayTimer();
+      _updatePlayPauseBtn(false);
+    } else {
+      replayNext();
+    }
+  }, ms);
+}
+
+function _pauseReplayTimer() {
+  if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
+}
+
+function _showReplayBar(visible) {
+  const el = document.getElementById("replayBar");
+  if (el) el.classList.toggle("active", visible);
+  syncCanvas();
+}
+
+function _updateReplayUI() {
+  const total   = allCandles.length;
+  const current = replayIdx + 1;
+  const el      = document.getElementById("replayCounter");
+  if (el) el.textContent = `${current} / ${total}`;
+
+  // Show current candle date
+  if (allCandles[replayIdx]) {
+    const dt = new Date(allCandles[replayIdx].time * 1000)
+      .toISOString().slice(0, 16).replace("T", " ");
+    document.getElementById("chTime").textContent = dt + " UTC";
+  }
+}
+
+function _updatePlayPauseBtn(playing) {
+  const el = document.getElementById("rbPlayPause");
+  if (el) el.textContent = playing ? "⏸ Pause" : "▶ Play";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Keyboard shortcuts
+// ─────────────────────────────────────────────────────────────────────────────
+document.addEventListener("keydown", e => {
+  // In replay mode: arrow keys step candles; Space = play/pause; Escape = exit
+  if (replayMode) {
+    if (e.key === "ArrowRight") { e.preventDefault(); replayNext(); }
+    if (e.key === "ArrowLeft")  { e.preventDefault(); replayPrev(); }
+    if (e.key === " ")          { e.preventDefault(); toggleReplayPlay(); }
+    if (e.key === "Escape")     stopReplay();
+    return;
+  }
+  // Normal mode: arrow keys navigate trades
+  if (e.key === "ArrowLeft")  prevTrade();
+  if (e.key === "ArrowRight") nextTrade();
+  if (e.key === "r" || e.key === "R") startReplay();
+});
+</script>
+</body>
+</html>
